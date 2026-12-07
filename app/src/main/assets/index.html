@@ -1,0 +1,4280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>末日余烬 · 丧尸生存</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #05070a;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    color: #d8d2c2; user-select: none; -webkit-user-select: none;
+  }
+  #game { display: block; cursor: none; touch-action: none; }
+
+  /* 移动端触控 */
+  #touchUI { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+  body.touch #touchUI { display: block; }
+  .tbtn {
+    position: absolute; width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(16, 22, 22, .58); border: 1px solid rgba(190, 185, 165, .35);
+    color: rgba(232, 226, 206, .9); font: 600 11px/1 "Microsoft YaHei", sans-serif;
+    pointer-events: auto; padding: 0; letter-spacing: 0; backdrop-filter: blur(2px);
+    display: flex; align-items: center; justify-content: center;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+  }
+  .tbtn:active { background: rgba(143, 43, 43, .65); }
+  .tbtn.pause { left: 12px; top: 12px; width: 40px; height: 40px; font-size: 13px; }
+  .tbtn.fire {
+    width: 74px; height: 74px; right: 16px; bottom: 18px; font-size: 15px;
+    background: rgba(150, 45, 42, .62); border-color: rgba(235, 130, 115, .65);
+    box-shadow: 0 0 18px rgba(180, 50, 40, .25);
+  }
+  .tbtn.fire:active { background: rgba(200, 60, 50, .85); }
+  .tbtn.reload { right: 16px; bottom: 112px; }
+  .tbtn.swap { right: 68px; bottom: 112px; }
+  .tbtn.melee { right: 120px; bottom: 112px; }
+  .tbtn.turret { right: 16px; bottom: 166px; }
+  .tbtn.barricade { right: 68px; bottom: 166px; }
+  .tbtn.shop { right: 120px; bottom: 166px; }
+  .mobile-hint { display: none; margin: 10px 0 0; font-size: 11px; line-height: 1.6; color: #8b9088; }
+  body.touch .mobile-hint { display: block; }
+  @media (max-width: 620px) {
+    h1 { font-size: 34px; }
+    .panel { padding: 26px 22px 20px; }
+    .keys { grid-template-columns: 1fr; }
+  }
+  @media (max-height: 520px) {
+    .overlay .panel { max-height: 96vh; overflow-y: auto; }
+    #shop .panel {
+      position: fixed; inset: 6px; max-height: none; overflow: hidden;
+      display: flex; flex-direction: column; padding: 12px 16px;
+    }
+    #shop .shop-head { flex: none; margin-bottom: 6px; }
+    #shop .shop-grid { flex: 1 1 auto; max-height: none; overflow-y: auto; margin-bottom: 6px; }
+    #shop #shopMsg { flex: none; }
+    #shop #closeShopBtn { flex: none; padding: 10px; }
+    #shop .shop-foot { display: none; }
+    .panel { padding: 16px 20px 14px; }
+    .tag { margin-bottom: 4px; }
+    h1 { font-size: 26px; margin-bottom: 4px; }
+    .sub { font-size: 12px; margin-bottom: 10px; }
+    .keys { gap: 5px 18px; margin-bottom: 12px; font-size: 11px; }
+    .shop-head { margin-bottom: 8px; }
+    .shop-title { font-size: 20px; }
+    .wallet b { font-size: 22px; }
+    .shop-grid { max-height: 40vh; gap: 6px; margin-bottom: 8px; }
+    .shop-item { padding: 7px 10px; }
+    .si-name { font-size: 12px; }
+    .si-desc { font-size: 10px; }
+    .shop-msg { min-height: 12px; margin-bottom: 6px; font-size: 10px; }
+    #closeShopBtn { padding: 10px; font-size: 13px; }
+    .shop-foot { display: none; }
+  }
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(28, 38, 34, .55), rgba(3, 5, 7, .96) 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px);
+    animation: fade .35s ease;
+  }
+  .overlay.hidden { display: none; }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+  .panel {
+    width: min(560px, 90vw);
+    padding: 38px 40px 32px;
+    background: linear-gradient(160deg, rgba(22, 27, 26, .94), rgba(11, 14, 14, .96));
+    border: 1px solid #2c3432;
+    border-left: 3px solid #8f2b2b;
+    box-shadow: 0 30px 80px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.04);
+    position: relative;
+  }
+  .panel::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 15% 0%, rgba(143,43,43,.14), transparent 55%);
+  }
+  .tag {
+    font-size: 11px; letter-spacing: .38em; color: #8f2b2b;
+    text-transform: uppercase; margin-bottom: 10px; font-weight: 700;
+  }
+  h1 {
+    margin: 0 0 8px; font-size: 46px; line-height: 1.05; letter-spacing: .06em;
+    color: #e6e0cf; font-weight: 800;
+    text-shadow: 0 2px 0 #000, 0 0 30px rgba(180, 60, 50, .25);
+  }
+  .sub { margin: 0 0 24px; color: #8b9088; font-size: 14px; line-height: 1.7; }
+  .keys {
+    list-style: none; padding: 0; margin: 0 0 28px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px;
+    font-size: 13px; color: #a7ad9f;
+  }
+  .keys li { display: flex; align-items: center; gap: 9px; }
+  .keys b {
+    display: inline-block; min-width: 56px; text-align: center;
+    padding: 3px 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    color: #cfc8b4; background: #1d2322; border: 1px solid #39423f;
+    border-bottom-color: #2a312f; border-radius: 4px;
+  }
+  button {
+    width: 100%; padding: 15px 20px; cursor: pointer;
+    font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: .22em;
+    color: #f1e9d6; background: linear-gradient(180deg, #8f2b2b, #641c1c);
+    border: 1px solid #a83a37; border-radius: 3px;
+    transition: filter .15s, transform .08s;
+  }
+  button:hover { filter: brightness(1.18); }
+  button:active { transform: translateY(1px); }
+  .foot { margin-top: 16px; font-size: 11px; color: #5c625c; letter-spacing: .08em; text-align: center; }
+  .stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+    background: #2a312f; border: 1px solid #2a312f; margin: 22px 0 26px;
+  }
+  .stat { background: #121615; padding: 16px 12px; text-align: center; }
+  .stat i { display: block; font-style: normal; font-size: 10px; letter-spacing: .2em; color: #6f766e; margin-bottom: 7px; }
+  .stat b { font-size: 24px; color: #e2dcc9; font-weight: 700; }
+
+  /* 商店 */
+  #shop {
+    animation: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background:
+      radial-gradient(circle at 50% 40%, rgba(12, 17, 15, .97), rgba(2, 4, 5, .995) 72%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px);
+  }
+  #shop .panel { background: linear-gradient(160deg, #171c1b, #0a0d0d); }
+  .shop-panel { width: min(780px, 94vw); padding: 30px 32px 24px; }
+  .shop-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 18px; }
+  .shop-title { font-size: 30px; margin: 4px 0 0; letter-spacing: .04em; }
+  .wallet { text-align: right; }
+  .wallet span { display: block; font-size: 10px; letter-spacing: .24em; color: #7d8378; margin-bottom: 4px; }
+  .wallet b { font-size: 30px; color: #e6c96a; font-weight: 800; }
+  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; max-height: min(54vh, 470px); overflow-y: auto; padding-right: 4px; }
+  .shop-grid::-webkit-scrollbar { width: 6px; }
+  .shop-grid::-webkit-scrollbar-thumb { background: #333b37; border-radius: 3px; }
+  .shop-item {
+    display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+    gap: 3px 10px; width: 100%; padding: 11px 14px;
+    background: #141918; border: 1px solid #2b322f; border-radius: 2px;
+    color: #cfc9b8; text-align: left; letter-spacing: 0; font-weight: 600;
+    font-size: 13px; cursor: pointer; transition: border-color .12s, background .12s;
+  }
+  .shop-item:hover:not(:disabled) { border-color: #8f2b2b; background: #1b211f; filter: none; }
+  .shop-item:active:not(:disabled) { transform: none; }
+  .shop-item:disabled { opacity: .3; cursor: not-allowed; filter: none; }
+  .si-name { font-size: 13px; color: #e2dcc9; font-weight: 700; }
+  .si-desc { grid-column: 1 / -1; font-size: 11px; color: #7f857c; font-weight: 400; line-height: 1.45; }
+  .si-price { font-size: 15px; color: #e6c96a; font-weight: 800; align-self: center; }
+  .si-price::before { content: "◈ "; font-size: 11px; }
+  .shop-foot { margin-top: 14px; }
+  .shop-msg { min-height: 16px; margin: 0 0 12px; font-size: 12px; letter-spacing: .05em; color: #d9c07a; }
+  @media (max-width: 620px) {
+    .shop-grid { grid-template-columns: 1fr; }
+    .shop-panel { padding: 22px 20px 18px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="touchUI">
+  <button class="tbtn pause" data-act="pause">II</button>
+  <button class="tbtn reload" data-act="reload">换弹</button>
+  <button class="tbtn swap" data-act="swap">切枪</button>
+  <button class="tbtn melee" data-act="melee">近战</button>
+  <button class="tbtn turret" data-act="turret">炮塔</button>
+  <button class="tbtn barricade" data-act="barricade">掩体</button>
+  <button class="tbtn shop" data-act="shop">商店</button>
+  <button class="tbtn fire" data-act="fire">开火</button>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <div class="tag">Survival / Day 1</div>
+    <h1>末日余烬</h1>
+    <p class="sub">城市已经沦陷。子弹不多，体力有限，而枪声会把它们从黑暗里叫出来。进屋搜刮枪械，用丧尸掉落的金币买炮塔，守住每一波。</p>
+    <ul class="keys">
+      <li><b>W A S D</b> 移动</li>
+      <li><b>Shift</b> 冲刺</li>
+      <li><b>鼠标</b> 瞄准</li>
+      <li><b>左键</b> 射击</li>
+      <li><b>R</b> 换弹</li>
+      <li><b>1 - 5</b> 换武器</li>
+      <li><b>空格</b> 近战</li>
+      <li><b>Esc</b> 暂停</li>
+      <li><b>F</b> 部署炮塔</li>
+      <li><b>G</b> 部署掩体</li>
+      <li><b>B</b> 商店</li>
+    </ul>
+    <button id="startBtn">进 入 废 墟</button>
+    <div class="foot">桌面端键鼠 / 移动端触控均可游玩 · 按 M 开关音效</div>
+    <p class="mobile-hint">移动端：左半屏拖动移动，右半屏拖动瞄准，右下角「开火」键射击；旁边按钮可换弹 / 切枪 / 近战 / 部署炮塔与掩体 / 开商店。</p>
+  </div>
+</div>
+
+<div id="dead" class="overlay hidden">
+  <div class="panel">
+    <div class="tag">You Died</div>
+    <h1>你被撕碎了</h1>
+    <div id="deadStats" class="stats"></div>
+    <button id="retryBtn">再 来 一 次</button>
+    <div class="foot">尸体留在原地，城市继续腐烂</div>
+  </div>
+</div>
+
+<div id="shop" class="overlay hidden">
+  <div class="panel shop-panel">
+    <div class="shop-head">
+      <div>
+        <div class="tag">Field Market</div>
+        <h1 class="shop-title">临时补给点</h1>
+      </div>
+      <div class="wallet">
+        <span>金币</span>
+        <b id="shopCoins">0</b>
+      </div>
+    </div>
+    <div id="shopItems" class="shop-grid"></div>
+    <div id="shopMsg" class="shop-msg"></div>
+    <button id="closeShopBtn">回 到 废 墟 · B</button>
+    <div class="foot shop-foot">商店开启时游戏暂停 · 金币由击杀丧尸自动获得</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ============================== 基础 ============================== */
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const fogCanvas = document.createElement('canvas');
+const fctx = fogCanvas.getContext('2d');
+
+// 蓝色大肥鱼 · 蓝发女仆鲸鱼娘（内嵌精灵图）
+const ALLY_IMG_SRC = 'data:image/png;base64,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';
+const allyImg = (typeof Image !== 'undefined') ? new Image() : null;
+if (allyImg) allyImg.src = ALLY_IMG_SRC;
+
+const TAU = Math.PI * 2;
+const WORLD_W = 3400, WORLD_H = 3400;
+const START_COINS = 0; // 测试版会改成 10000
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  fogCanvas.width = canvas.width;
+  fogCanvas.height = canvas.height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const rand = (a, b) => a + Math.random() * (b - a);
+const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+const normAngle = a => {
+  while (a > Math.PI) a -= TAU;
+  while (a < -Math.PI) a += TAU;
+  return a;
+};
+function hash2(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+function segCircle(x1, y1, x2, y2, cx, cy, r) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((cx - x1) * dx + (cy - y1) * dy) / len2 : 0;
+  t = clamp(t, 0, 1);
+  const px = x1 + dx * t, py = y1 + dy * t;
+  return (px - cx) ** 2 + (py - cy) ** 2 <= r * r;
+}
+function segRect(x1, y1, x2, y2, r) {
+  let t0 = 0, t1 = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x1 - r.x, r.x + r.w - x1, y1 - r.y, r.y + r.h - y1];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) { if (q[i] < 0) return false; }
+    else {
+      const t = q[i] / p[i];
+      if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+      else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+  }
+  return true;
+}
+
+function laserBlocked(x, y) {
+  for (const o of obstacles) {
+    // 只有房屋会挡住激光，树木、车辆、箱子、家具都能穿透
+    if (o.kind !== 'building' && o.kind !== 'wall') continue;
+    if (o.shape === 'rect') {
+      if (x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h) return true;
+    } else if ((x - o.x) ** 2 + (y - o.y) ** 2 < o.r * o.r) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function pointBlocked(x, y) {
+  for (const o of obstacles) {
+    if (o.shape === 'rect') {
+      if (x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h) return true;
+    } else if ((x - o.x) ** 2 + (y - o.y) ** 2 < o.r * o.r) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* ============================== 音效 ============================== */
+
+let actx = null, noiseBuf = null, muted = false;
+
+function audio() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { actx = new AC(); } catch (e) { return null; }
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function getNoise(c) {
+  if (!noiseBuf) {
+    const n = Math.floor(c.sampleRate * 0.5);
+    noiseBuf = c.createBuffer(1, n, c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+function tone(c, type, f0, f1, dur, vol, delay) {
+  const t = c.currentTime + (delay || 0);
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseBurst(c, dur, vol, filterType, freq0, freq1) {
+  const t = c.currentTime;
+  const src = c.createBufferSource();
+  src.buffer = getNoise(c);
+  const f = c.createBiquadFilter();
+  f.type = filterType;
+  f.frequency.setValueAtTime(freq0, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(60, freq1), t + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(t); src.stop(t + dur + 0.02);
+}
+function sfx(kind) {
+  if (muted) return;
+  const c = audio();
+  if (!c) return;
+  switch (kind) {
+    case 'shot':
+      noiseBurst(c, 0.13, 0.22, 'lowpass', 3200, 420);
+      tone(c, 'sine', 150, 45, 0.11, 0.2);
+      break;
+    case 'shotgun':
+      noiseBurst(c, 0.24, 0.3, 'lowpass', 2400, 260);
+      tone(c, 'sine', 110, 35, 0.2, 0.26);
+      break;
+    case 'smg':
+      noiseBurst(c, 0.06, 0.15, 'lowpass', 4200, 700);
+      tone(c, 'square', 260, 110, 0.045, 0.05);
+      break;
+    case 'sniper':
+      noiseBurst(c, 0.42, 0.34, 'lowpass', 1600, 120);
+      tone(c, 'sine', 95, 26, 0.4, 0.3);
+      noiseBurst(c, 0.12, 0.16, 'highpass', 3400, 1400);
+      break;
+    case 'turret':
+      noiseBurst(c, 0.045, 0.07, 'bandpass', 2600, 900);
+      tone(c, 'square', 420, 240, 0.04, 0.028);
+      break;
+    case 'buy':
+      tone(c, 'triangle', 880, 1320, 0.1, 0.09);
+      tone(c, 'triangle', 1320, 1760, 0.09, 0.06, 0.08);
+      break;
+    case 'deny':
+      tone(c, 'square', 220, 150, 0.12, 0.06);
+      break;
+    case 'destroy':
+      noiseBurst(c, 0.5, 0.3, 'lowpass', 900, 80);
+      tone(c, 'sine', 70, 24, 0.45, 0.22);
+      break;
+    case 'laser':
+      tone(c, 'sawtooth', 1800, 220, 0.18, 0.12);
+      tone(c, 'sine', 2400, 300, 0.14, 0.08);
+      noiseBurst(c, 0.1, 0.08, 'highpass', 5000, 1200);
+      break;
+    case 'spit':
+      noiseBurst(c, 0.14, 0.12, 'bandpass', 900, 300);
+      tone(c, 'sine', 260, 80, 0.14, 0.07);
+      break;
+    case 'boom':
+      noiseBurst(c, 0.55, 0.34, 'lowpass', 1100, 70);
+      tone(c, 'sine', 80, 22, 0.5, 0.26);
+      break;
+    case 'rock':
+      noiseBurst(c, 0.5, 0.22, 'lowpass', 700, 90);
+      tone(c, 'sine', 55, 18, 0.5, 0.2);
+      break;
+    case 'boss':
+      tone(c, 'sawtooth', 80, 42, 1.0, 0.2);
+      noiseBurst(c, 0.8, 0.16, 'lowpass', 500, 90);
+      break;
+    case 'charge':
+      tone(c, 'sawtooth', 120, 780, 0.85, 0.07);
+      break;
+    case 'beam':
+      noiseBurst(c, 0.5, 0.26, 'bandpass', 2000, 400);
+      tone(c, 'sawtooth', 900, 120, 0.4, 0.15);
+      break;
+    case 'reload':
+      noiseBurst(c, 0.05, 0.14, 'highpass', 1800, 900);
+      noiseBurst(c, 0.06, 0.14, 'highpass', 1400, 700);
+      break;
+    case 'empty':
+      tone(c, 'square', 700, 500, 0.05, 0.06);
+      break;
+    case 'melee':
+      noiseBurst(c, 0.09, 0.16, 'bandpass', 1400, 500);
+      break;
+    case 'hit':
+      noiseBurst(c, 0.07, 0.16, 'lowpass', 900, 220);
+      break;
+    case 'death':
+      tone(c, 'sawtooth', 150, 42, 0.35, 0.16);
+      noiseBurst(c, 0.25, 0.12, 'lowpass', 700, 140);
+      break;
+    case 'hurt':
+      noiseBurst(c, 0.3, 0.24, 'lowpass', 1200, 180);
+      tone(c, 'sawtooth', 200, 70, 0.28, 0.14);
+      break;
+    case 'pickup':
+      tone(c, 'sine', 720, 1180, 0.11, 0.1);
+      tone(c, 'sine', 1180, 1600, 0.09, 0.07, 0.08);
+      break;
+    case 'wave':
+      tone(c, 'sawtooth', 90, 60, 0.9, 0.13);
+      tone(c, 'sine', 60, 42, 1.2, 0.13);
+      break;
+    default: break;
+  }
+}
+
+/* ============================== 武器 ============================== */
+
+const WEAPONS = {
+  pistol: {
+    name: '手枪', slot: 1, magSize: 12, dmg: 34, spread: 0.028, pellets: 1,
+    rate: 0.17, reloadTime: 1.05, bulletSpeed: 2100, kick: 2.4, range: 1000,
+    flashR: 240, sfx: 'shot', color: '#ffd9a0',
+    pierce: 0, tracer: 16, width: 2, ammoAmount: 18, reserveCap: 150, noise: 1350, muzzle: 23
+  },
+  shotgun: {
+    name: '霰弹枪', slot: 2, magSize: 6, dmg: 16, spread: 0.17, pellets: 8,
+    rate: 0.78, reloadTime: 1.9, bulletSpeed: 1600, kick: 8, range: 620,
+    flashR: 340, sfx: 'shotgun', color: '#ffc987',
+    pierce: 0, tracer: 12, width: 2, ammoAmount: 8, reserveCap: 60, noise: 1500, muzzle: 25
+  },
+  smg: {
+    name: '冲锋枪', slot: 3, magSize: 30, dmg: 16, spread: 0.055, pellets: 1,
+    rate: 0.075, reloadTime: 1.75, bulletSpeed: 2000, kick: 1.5, range: 900,
+    flashR: 215, sfx: 'smg', color: '#ffcf8a',
+    pierce: 0, tracer: 14, width: 1.7, ammoAmount: 30, reserveCap: 180, noise: 1400, muzzle: 24
+  },
+  sniper: {
+    name: '狙击枪', slot: 4, magSize: 5, dmg: 150, spread: 0.006, pellets: 1,
+    rate: 0.95, reloadTime: 2.3, bulletSpeed: 3600, kick: 12, range: 1900,
+    flashR: 300, sfx: 'sniper', color: '#eae4cf',
+    pierce: 2, tracer: 46, width: 3, ammoAmount: 5, reserveCap: 30, noise: 1800, muzzle: 30
+  },
+  laser: {
+    name: '激光枪', slot: 5, magSize: 3, dmg: 115, spread: 0, pellets: 1,
+    rate: 0.9, reloadTime: 0, bulletSpeed: 0, kick: 6, range: 1500,
+    flashR: 330, sfx: 'laser', color: '#ffd166',
+    pierce: 99, tracer: 0, width: 0, ammoAmount: 3, reserveCap: 67, noise: 1600, muzzle: 26,
+    hitscan: true, noReload: true, beamLife: 1, tick: 0.2
+  }
+};
+
+const WEAPONS_BASE = JSON.parse(JSON.stringify(WEAPONS));
+
+/* ============================== 炮塔 / 掩体配置 ============================== */
+
+const TURRET = {
+  cost: 45, max: 6, hp: 220, r: 15,
+  range: 430, rate: 0.42, dmg: 22, bulletSpeed: 1900, life: 0.42
+};
+
+const BARRICADE = {
+  cost: 55, max: 5, hp: 260, thickness: 26, length: 86
+};
+
+function turretMax() { return TURRET.max + shopLevel * 2; }
+function barricadeMax() { return BARRICADE.max + shopLevel * 3; }
+function turretUpgradeMax() { return 4 + (shopLevel >= 3 ? 1 : 0); }
+
+function applyGunUpgrades() {
+  for (const key in WEAPONS) {
+    const base = WEAPONS_BASE[key];
+    WEAPONS[key].dmg = base.dmg * (1 + 0.05 * gunLevel);
+    if (key !== 'laser') {
+      // 每级按原弹匣容量的 35%（向下取整）扩容
+      WEAPONS[key].magSize = base.magSize + Math.floor(base.magSize * 0.35) * gunLevel;
+    }
+  }
+}
+
+/* ============================== 状态 ============================== */
+
+let state = 'menu';
+let player = null;
+let obstacles = [], decor = [], zombies = [], bullets = [];
+let particles = [], decals = [], pickups = [], lights = [];
+let rooms = [], mapLoot = [];
+let toastText = '', toastT = 0, nextZombieId = 1;
+let coins = 0, turrets = [], turretKits = 0, turretLevel = 0, floaters = [], turretSfxCd = 0;
+let shopLevel = 0, gunLevel = 0;
+let hazards = [], beams = [];
+let nextBossWave = 5, bossGap = 3;
+let barricades = [], barricadeKits = 0, barricadeLevel = 0;
+let bossKills = 0;
+let ally = null;
+let elapsed = 0, kills = 0, score = 0, wave = 1, spawnTimer = 0;
+let hurtFlash = 0, bannerText = '', bannerT = 0, crossSpread = 0, hitSfxCd = 0;
+let mutedHint = 0;
+const cam = { x: 0, y: 0, shake: 0 };
+const view = { x: 0, y: 0 };
+const mouse = { x: 0, y: 0, down: false };
+const keys = new Set();
+
+/* ============================== 地图 ============================== */
+
+const ROADS = [
+  { x: 0, y: 1500, w: WORLD_W, h: 200 },
+  { x: 1600, y: 0, w: 180, h: WORLD_H }
+];
+const PLAYER_START = { x: 760, y: 1600 };
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+function inflate(r, n) {
+  return { x: r.x - n, y: r.y - n, w: r.w + n * 2, h: r.h + n * 2 };
+}
+function rectNearPoint(r, x, y, pad) {
+  const cx = clamp(x, r.x, r.x + r.w), cy = clamp(y, r.y, r.y + r.h);
+  return dist(cx, cy, x, y) < pad;
+}
+
+function addWall(x, y, w, h) {
+  if (w < 2 || h < 2) return;
+  obstacles.push({ shape: 'rect', kind: 'wall', x, y, w, h });
+}
+
+function roomSpot(room, r) {
+  for (let i = 0; i < 26; i++) {
+    const x = rand(room.x + 44, room.x + room.w - 44);
+    const y = rand(room.y + 44, room.y + room.h - 44);
+    if (obstacles.some(o => o.shape === 'rect' && rectNearPoint(o, x, y, r + 18))) continue;
+    if (obstacles.some(o => o.shape === 'circle' && dist(o.x, o.y, x, y) < o.r + r + 10)) continue;
+    return { x, y };
+  }
+  return { x: room.x + room.w / 2, y: room.y + room.h / 2 };
+}
+
+function convertToRoom(r) {
+  const idx = obstacles.indexOf(r);
+  if (idx >= 0) obstacles.splice(idx, 1);
+
+  const t = 16;
+  const gap = clamp(Math.min(r.w, r.h) * 0.32, 64, 92);
+  const door = Math.floor(Math.random() * 4);
+  const gx = clamp(rand(r.x + gap / 2 + 30, r.x + r.w - gap / 2 - 30), r.x + gap / 2, r.x + r.w - gap / 2);
+  const gy = clamp(rand(r.y + gap / 2 + 30, r.y + r.h - gap / 2 - 30), r.y + gap / 2, r.y + r.h - gap / 2);
+
+  // 上下两面的墙
+  for (let side = 0; side < 2; side++) {
+    const wy = side === 0 ? r.y : r.y + r.h - t;
+    if (door === side) {
+      addWall(r.x, wy, gx - gap / 2 - r.x, t);
+      addWall(gx + gap / 2, wy, r.x + r.w - (gx + gap / 2), t);
+    } else {
+      addWall(r.x, wy, r.w, t);
+    }
+  }
+  // 左右两面
+  for (let side = 2; side < 4; side++) {
+    const wx = side === 2 ? r.x : r.x + r.w - t;
+    if (door === side) {
+      addWall(wx, r.y, t, gy - gap / 2 - r.y);
+      addWall(wx, gy + gap / 2, t, r.y + r.h - (gy + gap / 2));
+    } else {
+      addWall(wx, r.y, t, r.h);
+    }
+  }
+
+  const room = {
+    x: r.x, y: r.y, w: r.w, h: r.h, weapon: null,
+    doorX: door === 2 ? r.x : (door === 3 ? r.x + r.w : gx),
+    doorY: door === 0 ? r.y : (door === 1 ? r.y + r.h : gy)
+  };
+
+  // 隔断，把大屋子分成两间
+  if (r.w > 250 && r.h > 170) {
+    const px = r.x + r.w * 0.52;
+    const midY = r.y + r.h * 0.5;
+    const pg = 76;
+    addWall(px, r.y + t, t, midY - pg / 2 - (r.y + t));
+    addWall(px, midY + pg / 2, t, r.y + r.h - t - (midY + pg / 2));
+  }
+
+  // 家具
+  const area = (r.w - 64) * (r.h - 64);
+  const count = area > 26000 ? 3 : (area > 12000 ? 2 : 1);
+  const centerZone = { x: r.x + r.w / 2 - 42, y: r.y + r.h / 2 - 42, w: 84, h: 84 };
+  const doorX = door === 2 ? r.x : (door === 3 ? r.x + r.w : gx);
+  const doorY = door === 0 ? r.y : (door === 1 ? r.y + r.h : gy);
+  for (let i = 0; i < count; i++) {
+    const w = rand(36, 78), h = rand(26, 46);
+    for (let k = 0; k < 16; k++) {
+      const x = rand(r.x + 34, Math.max(r.x + 35, r.x + r.w - 34 - w));
+      const y = rand(r.y + 34, Math.max(r.y + 35, r.y + r.h - 34 - h));
+      const f = {
+        shape: 'rect', kind: 'furniture', x, y, w, h,
+        tone: Math.random() < 0.5 ? '#3a3128' : '#2f3630'
+      };
+      if (rectsOverlap(inflate(f, 8), centerZone)) continue;
+      if (rectNearPoint(f, doorX, doorY, 52)) continue;
+      if (obstacles.some(o => o.shape === 'rect' && rectsOverlap(inflate(f, 18), o))) continue;
+      obstacles.push(f);
+      break;
+    }
+  }
+
+  // 房间里的物资
+  const lootCount = 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < lootCount; i++) {
+    const p = roomSpot(room, 20);
+    mapLoot.push({ x: p.x, y: p.y, type: pick(['pistol', 'shell', 'medkit', 'smg', 'sniper']) });
+  }
+
+  rooms.push(room);
+  return room;
+}
+
+function buildMap() {
+  obstacles = [];
+  decor = [];
+  rooms = [];
+  mapLoot = [];
+  const solidBuildings = [];
+
+  // 建筑
+  let built = 0, tries = 0;
+  while (built < 19 && tries < 900) {
+    tries++;
+    const w = rand(150, 300), h = rand(150, 250);
+    const r = {
+      shape: 'rect', kind: 'building',
+      x: rand(120, WORLD_W - 120 - w), y: rand(120, WORLD_H - 120 - h), w, h,
+      details: []
+    };
+    if (ROADS.some(rd => rectsOverlap(inflate(r, 45), rd))) continue;
+    if (rectNearPoint(r, PLAYER_START.x, PLAYER_START.y, 220)) continue;
+    if (obstacles.some(o => o.shape === 'rect' && rectsOverlap(inflate(r, 30), o))) continue;
+    const n = Math.floor(rand(1, 4));
+    for (let i = 0; i < n; i++) {
+      r.details.push({
+        x: r.x + rand(16, r.w - 50), y: r.y + rand(16, r.h - 46),
+        w: rand(22, 40), h: rand(18, 32)
+      });
+    }
+    obstacles.push(r);
+    solidBuildings.push(r);
+    built++;
+  }
+
+  // 车辆
+  for (let i = 0; i < 16; i++) {
+    let r;
+    if (Math.random() < 0.55) {
+      r = { x: rand(80, WORLD_W - 250), y: rand(1530, 1640), w: rand(90, 118), h: 52 };
+    } else {
+      r = { x: rand(1620, 1720), y: rand(80, WORLD_H - 250), w: 52, h: rand(90, 118) };
+    }
+    Object.assign(r, { shape: 'rect', kind: 'car', color: pick(['#2c3a3f', '#3a2f2b', '#2f3a30', '#3b3b3f', '#4a3b2c']) });
+    if (rectNearPoint(r, PLAYER_START.x, PLAYER_START.y, 170)) continue;
+    if (obstacles.some(o => o.shape === 'rect' && rectsOverlap(inflate(r, 22), o))) continue;
+    obstacles.push(r);
+  }
+
+  // 箱子
+  for (let i = 0; i < 14; i++) {
+    const s = rand(28, 40);
+    const r = { shape: 'rect', kind: 'crate', x: rand(120, WORLD_W - 120), y: rand(120, WORLD_H - 120), w: s, h: s };
+    if (ROADS.some(rd => rectsOverlap(inflate(r, 10), rd))) continue;
+    if (rectNearPoint(r, PLAYER_START.x, PLAYER_START.y, 150)) continue;
+    if (obstacles.some(o => o.shape === 'rect' && rectsOverlap(inflate(r, 26), o))) continue;
+    obstacles.push(r);
+  }
+
+  // 树
+  for (let i = 0; i < 70; i++) {
+    const o = { shape: 'circle', kind: 'tree', x: rand(80, WORLD_W - 80), y: rand(80, WORLD_H - 80), r: rand(20, 30) };
+    if (ROADS.some(rd => rectNearPoint(rd, o.x, o.y, 70))) continue;
+    if (obstacles.some(q => q.shape === 'rect' && rectNearPoint(q, o.x, o.y, 50))) continue;
+    if (obstacles.some(q => q.shape === 'circle' && dist(q.x, q.y, o.x, o.y) < q.r + o.r + 18)) continue;
+    if (dist(o.x, o.y, PLAYER_START.x, PLAYER_START.y) < 200) continue;
+    obstacles.push(o);
+  }
+
+  // 挑几栋楼改成可以进去的屋子，远近都有
+  const shuffled = solidBuildings.slice().sort(() => Math.random() - 0.5);
+  const picked = shuffled.slice(0, Math.min(6, shuffled.length));
+  const builtRooms = picked.map(convertToRoom);
+
+  // 离出生点最远的两间里放新枪
+  const byDist = builtRooms.slice().sort((a, b) =>
+    dist(b.x + b.w / 2, b.y + b.h / 2, PLAYER_START.x, PLAYER_START.y) -
+    dist(a.x + a.w / 2, a.y + a.h / 2, PLAYER_START.x, PLAYER_START.y));
+  if (byDist[0]) {
+    byDist[0].weapon = 'sniper';
+    const p = roomSpot(byDist[0], 28);
+    mapLoot.push({ x: p.x, y: p.y, type: 'weapon_sniper' });
+  }
+  if (byDist[1]) {
+    byDist[1].weapon = 'smg';
+    const p = roomSpot(byDist[1], 28);
+    mapLoot.push({ x: p.x, y: p.y, type: 'weapon_smg' });
+  }
+
+  // 地面杂物
+  for (let i = 0; i < 420; i++) {
+    decor.push({
+      x: rand(0, WORLD_W), y: rand(0, WORLD_H),
+      r: rand(1.5, 6), kind: Math.random() < 0.62 ? 'grass' : (Math.random() < 0.5 ? 'stone' : 'stain'),
+      a: rand(0.05, 0.2), rot: rand(0, TAU)
+    });
+  }
+}
+
+function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+
+/* ============================== 重置 ============================== */
+
+function reset() {
+  buildMap();
+
+  player = {
+    x: PLAYER_START.x, y: PLAYER_START.y, r: 13,
+    hp: 100, maxHp: 100, stamina: 100, maxStamina: 100,
+    vx: 0, vy: 0, angle: 0, weapon: 'pistol',
+    owned: { pistol: true, shotgun: true, smg: false, sniper: false, laser: false },
+    weapons: {
+      pistol: { mag: 12, reserve: 36 },
+      shotgun: { mag: 6, reserve: 12 },
+      smg: { mag: 0, reserve: 0 },
+      sniper: { mag: 0, reserve: 0 },
+      laser: { mag: 0, reserve: 0 }
+    },
+    poisonT: 0, poisonDps: 0, healT: 0, healDps: 0,
+    reloadT: 0, reloadTotal: 0, fireCd: 0, meleeCd: 0, swing: 0,
+    muzzle: 0, sprintLock: false, sprinting: false, walk: 0, hurt: 0
+  };
+
+  zombies = []; bullets = []; particles = []; decals = []; pickups = []; lights = [];
+  hazards = []; beams = [];
+  elapsed = 0; kills = 0; score = 0; wave = 1; spawnTimer = 1.2;
+  hurtFlash = 0; bannerText = ''; bannerT = 0; crossSpread = 0;
+  toastText = ''; toastT = 0; nextZombieId = 1;
+  coins = START_COINS; turrets = []; turretKits = 0; turretLevel = 0; floaters = []; turretSfxCd = 0;
+  ally = null;
+  shopLevel = 0; gunLevel = 0; applyGunUpgrades();
+  barricades = []; barricadeKits = 0; barricadeLevel = 0;
+  bossKills = 0;
+  nextBossWave = 5; bossGap = 3;
+  cam.shake = 0;
+  cam.x = clamp(player.x - W / 2, 0, Math.max(0, WORLD_W - W));
+  cam.y = clamp(player.y - H / 2, 0, Math.max(0, WORLD_H - H));
+  view.x = cam.x; view.y = cam.y;
+  mouse.down = false;
+
+  // 地图上的物资（含房间里的枪）
+  for (const l of mapLoot) pickups.push({ x: l.x, y: l.y, type: l.type, phase: rand(0, TAU) });
+
+  // 初始物资
+  const spots = [
+    [PLAYER_START.x + 150, PLAYER_START.y - 90, 'pistol'],
+    [PLAYER_START.x - 190, PLAYER_START.y + 60, 'medkit'],
+    [PLAYER_START.x + 90, PLAYER_START.y + 150, 'shell']
+  ];
+  for (const [x, y, type] of spots) pickups.push({ x, y, type, phase: rand(0, TAU) });
+  for (let i = 0; i < 12; i++) {
+    const type = Math.random() < 0.48 ? 'pistol' : (Math.random() < 0.65 ? 'shell' : 'medkit');
+    for (let t = 0; t < 30; t++) {
+      const x = rand(140, WORLD_W - 140), y = rand(140, WORLD_H - 140);
+      if (obstacles.some(o => o.shape === 'rect' ? rectNearPoint(o, x, y, 45) : dist(o.x, o.y, x, y) < o.r + 35)) continue;
+      pickups.push({ x, y, type, phase: rand(0, TAU) });
+      break;
+    }
+  }
+
+  bannerText = '第 1 波 · 活下去';
+  bannerT = 2.4;
+
+  // 开局给一点压迫感
+  spawnZombie(430, 620);
+  spawnZombie(520, 700);
+
+  touch.firing = false;
+  touch.moveX = 0; touch.moveY = 0;
+  touch.aimX = 0; touch.aimY = 0;
+  touch.moveId = null; touch.aimId = null;
+  firePointer = null;
+}
+
+/* ============================== 输入 ============================== */
+
+window.addEventListener('keydown', e => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (keys.has(e.code)) return;
+  keys.add(e.code);
+
+  if (e.code === 'KeyM') { muted = !muted; mutedHint = 1.6; }
+
+  if (state === 'shop') {
+    if (e.code === 'KeyB' || e.code === 'Escape') closeShop();
+    return;
+  }
+  if (state !== 'playing' && state !== 'paused') return;
+
+  if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
+  if (state !== 'playing') return;
+
+  if (e.code === 'KeyB') { openShop(); return; }
+  if (e.code === 'KeyF') deployTurret();
+  if (e.code === 'KeyG') deployBarricade();
+  if (e.code === 'KeyR') startReload();
+  if (e.code === 'Space') melee();
+  if (e.code === 'Digit1') switchWeapon('pistol');
+  if (e.code === 'Digit2') switchWeapon('shotgun');
+  if (e.code === 'Digit3') switchWeapon('smg');
+  if (e.code === 'Digit4') switchWeapon('sniper');
+  if (e.code === 'Digit5') switchWeapon('laser');
+});
+window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', () => { keys.clear(); mouse.down = false; });
+
+canvas.addEventListener('mousemove', e => {
+  if (IS_TOUCH) return;
+  mouse.x = e.clientX; mouse.y = e.clientY;
+});
+canvas.addEventListener('mousedown', e => {
+  if (IS_TOUCH || state !== 'playing') return;
+  if (e.button === 0) mouse.down = true;
+  if (e.button === 2) melee();
+});
+window.addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  audio();
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('dead').classList.add('hidden');
+  reset();
+  state = 'playing';
+  sfx('wave');
+});
+document.getElementById('retryBtn').addEventListener('click', () => {
+  document.getElementById('dead').classList.add('hidden');
+  reset();
+  state = 'playing';
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'playing') togglePause();
+});
+
+/* ============================== 触屏控制 ============================== */
+
+const IS_TOUCH = ('ontouchstart' in window) ||
+  (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ||
+  location.search.indexOf('touch') >= 0;
+if (IS_TOUCH) document.body.classList.add('touch');
+
+const touch = {
+  moveX: 0, moveY: 0, moveId: null, moveOx: 0, moveOy: 0,
+  aimX: 0, aimY: 0, aimId: null, aimOx: 0, aimOy: 0,
+  aimLen: 0, aimAngle: 0, firing: false
+};
+const TOUCH_R = 56;
+
+function touchVector(dx, dy) {
+  const d = Math.hypot(dx, dy);
+  if (d < 8) return [0, 0, 0];
+  const k = Math.min(d, TOUCH_R) / d;
+  return [(dx * k) / TOUCH_R, (dy * k) / TOUCH_R, d];
+}
+
+function touchStart(e) {
+  if (!IS_TOUCH || state !== 'playing') return;
+  if (e.clientX < W / 2) {
+    if (touch.moveId !== null) return;
+    touch.moveId = e.pointerId;
+    touch.moveOx = e.clientX; touch.moveOy = e.clientY;
+    touch.moveX = 0; touch.moveY = 0;
+  } else {
+    if (touch.aimId !== null) return;
+    touch.aimId = e.pointerId;
+    touch.aimOx = e.clientX; touch.aimOy = e.clientY;
+    touch.aimX = 0; touch.aimY = 0;
+    touch.aimLen = 0;
+  }
+  e.preventDefault();
+}
+
+function touchMove(e) {
+  if (!IS_TOUCH) return;
+  if (e.pointerId === touch.moveId) {
+    const v = touchVector(e.clientX - touch.moveOx, e.clientY - touch.moveOy);
+    touch.moveX = v[0]; touch.moveY = v[1];
+    e.preventDefault();
+  } else if (e.pointerId === touch.aimId) {
+    const dx = e.clientX - touch.aimOx, dy = e.clientY - touch.aimOy;
+    const d = Math.hypot(dx, dy);
+    if (d > 6) {
+      touch.aimAngle = Math.atan2(dy, dx);
+      const v = touchVector(dx, dy);
+      touch.aimX = v[0]; touch.aimY = v[1];
+    }
+    touch.aimLen = d;
+    e.preventDefault();
+  }
+}
+
+function touchEnd(e) {
+  if (e.pointerId === touch.moveId) {
+    touch.moveId = null;
+    touch.moveX = 0; touch.moveY = 0;
+  }
+  if (e.pointerId === touch.aimId) {
+    touch.aimId = null;
+    touch.aimX = 0; touch.aimY = 0;
+    touch.aimLen = 0;
+  }
+}
+
+canvas.addEventListener('pointerdown', touchStart);
+window.addEventListener('pointermove', touchMove);
+window.addEventListener('pointerup', touchEnd);
+window.addEventListener('pointercancel', touchEnd);
+
+let firePointer = null;
+
+function stopTouchFire(e) {
+  if (firePointer !== null && (!e || e.pointerId === firePointer)) {
+    touch.firing = false;
+    firePointer = null;
+  }
+}
+window.addEventListener('pointerup', stopTouchFire);
+window.addEventListener('pointercancel', stopTouchFire);
+
+document.querySelectorAll('.tbtn').forEach(btn => {
+  const act = btn.dataset.act;
+  if (act === 'fire') {
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (state !== 'playing') return;
+      touch.firing = true;
+      firePointer = e.pointerId;
+    });
+    return;
+  }
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (act === 'pause') { togglePause(); return; }
+    if (state !== 'playing') return;
+    if (act === 'reload') startReload();
+    else if (act === 'swap') cycleWeapon();
+    else if (act === 'melee') melee();
+    else if (act === 'turret') deployTurret();
+    else if (act === 'barricade') deployBarricade();
+    else if (act === 'shop') openShop();
+  });
+});
+
+/* ============================== 商店 ============================== */
+
+const SHOP_ITEMS = [
+  {
+    id: 'shop_upgrade', name: '商店升级',
+    cost: () => 1000 * (shopLevel + 1),
+    desc: () => '商店等级 ' + shopLevel + '/3 · 炮塔上限 +2、掩体上限 +3' +
+      (shopLevel === 2 ? '，并解锁炮塔 5 级强化' : ''),
+    can: () => shopLevel < 3,
+    full: '已满级',
+    apply: () => { shopLevel++; }
+  },
+  {
+    id: 'gun_upgrade', name: '枪械升级',
+    cost: () => 500 + 100 * gunLevel,
+    desc: () => '所有枪械伤害 +5%、弹匣容量 +35%（当前 Lv.' + gunLevel + '/10）',
+    can: () => gunLevel < 10,
+    full: '已满级',
+    apply: () => { gunLevel++; applyGunUpgrades(); }
+  },
+  {
+    id: 'laser', name: '激光枪', desc: '持续 1 秒的穿透光束，除房屋外都能穿透，无需换弹', cost: 1500,
+    can: () => !player.owned.laser,
+    full: '已拥有',
+    apply: () => {
+      player.owned.laser = true;
+      player.weapons.laser = { mag: 3, reserve: 0 };
+      player.weapon = 'laser';
+      player.reloadT = 0;
+      player.fireCd = Math.max(player.fireCd, 0.2);
+      toast('已获得激光枪 · 按 5 切换');
+    }
+  },
+  {
+    id: 'ammo_laser', name: '激光电池', desc: '为激光枪补充 3 发能量（上限 67）', cost: 60,
+    show: () => player.owned.laser,
+    can: () => player.weapons.laser.mag < 67,
+    full: '能量已满',
+    apply: () => { const s = player.weapons.laser; s.mag = Math.min(67, s.mag + 3); }
+  },
+  {
+    id: 'ally', name: '蓝色大肥鱼', desc: '蓝发女仆鲸鱼娘随从：每 3 秒发射蓝色激光（75% 伤害），好感 >67 时 1.5 秒一次；血量低于 30% 时持续治疗，好感 <10 失去攻击与治疗', cost: 6767,
+    can: () => !ally,
+    full: '已拥有',
+    apply: () => {
+      ally = {
+        x: player.x, y: player.y,
+        affection: 50, affCd: 2, beamCd: 1.6,
+        healCd: 0, enhanced: false, bob: rand(0, TAU)
+      };
+      toast('蓝色大肥鱼加入了队伍');
+    }
+  },
+  {
+    id: 'rice', name: '大米饭', desc: '蓝色大肥鱼好感度 +10（上限 100）', cost: 150,
+    show: () => !!ally,
+    can: () => ally.affection < 100,
+    full: '好感度已满',
+    apply: () => {
+      ally.affection = Math.min(100, ally.affection + 10);
+      toast('蓝色大肥鱼吃得很开心');
+    }
+  },
+  {
+    id: 'turret', name: '自动炮塔', desc: '自动锁定并射击丧尸，按 F 放置', cost: TURRET.cost,
+    can: () => turrets.length + turretKits < turretMax(),
+    full: '已达上限',
+    apply: () => { turretKits++; toast('已购买炮塔 · 按 F 部署'); }
+  },
+  {
+    id: 'barricade', name: '沙袋掩体', desc: '阻挡丧尸与酸液，可被打坏，按 G 放置', cost: BARRICADE.cost,
+    can: () => barricades.length + barricadeKits < barricadeMax(),
+    full: '已达上限',
+    apply: () => { barricadeKits++; toast('已购买掩体 · 按 G 部署'); }
+  },
+  {
+    id: 'barricade_upgrade', name: '掩体强化', cost: 150,
+    desc: () => '所有掩体血量上限 +25%（当前 Lv.' + barricadeLevel + '/5）',
+    can: () => barricadeLevel < 5,
+    full: '已满级',
+    apply: () => {
+      barricadeLevel++;
+      for (const b of barricades) {
+        if (b.hp <= 0) continue;
+        const gain = BARRICADE.hp * 0.25;
+        b.maxHp += gain;
+        b.hp = Math.min(b.maxHp, b.hp + gain);
+      }
+    }
+  },
+  {
+    id: 'repair_barricade', name: '掩体维修', desc: '所有掩体恢复满耐久', cost: 30,
+    can: () => barricades.some(b => b.hp < b.maxHp),
+    full: '无需维修',
+    apply: () => { barricades.forEach(b => { b.hp = b.maxHp; }); }
+  },
+  {
+    id: 'upgrade', name: '炮塔升级', desc: () => '全炮塔伤害 +22%、射速 +7%、耐久 +10%，最多 ' + turretUpgradeMax() + ' 级', cost: 80,
+    can: () => turretLevel < turretUpgradeMax(),
+    full: '已满级',
+    apply: () => {
+      turretLevel++;
+      for (const t of turrets) {
+        if (t.hp <= 0) continue;
+        const gain = TURRET.hp * 0.1;
+        t.maxHp += gain;
+        t.hp = Math.min(t.maxHp, t.hp + gain);
+      }
+    }
+  },
+  {
+    id: 'repair', name: '炮塔维修', desc: '所有炮塔恢复满耐久', cost: 35,
+    can: () => turrets.some(t => t.hp < t.maxHp),
+    full: '无需维修',
+    apply: () => { turrets.forEach(t => { t.hp = t.maxHp; }); }
+  },
+  {
+    id: 'heal', name: '医疗包', desc: '立即恢复 50 点生命', cost: 30,
+    can: () => player.hp < player.maxHp,
+    full: '生命已满',
+    apply: () => { player.hp = Math.min(player.maxHp, player.hp + 50); }
+  },
+  {
+    id: 'ammo_pistol', name: '手枪弹药', desc: '+24 发', cost: 15,
+    can: () => player.weapons.pistol.reserve < 150,
+    full: '弹药已满',
+    apply: () => { const s = player.weapons.pistol; s.reserve = Math.min(150, s.reserve + 24); }
+  },
+  {
+    id: 'ammo_shotgun', name: '霰弹', desc: '+8 发', cost: 20,
+    can: () => player.weapons.shotgun.reserve < 60,
+    full: '弹药已满',
+    apply: () => { const s = player.weapons.shotgun; s.reserve = Math.min(60, s.reserve + 8); }
+  },
+  {
+    id: 'ammo_smg', name: '冲锋枪弹药', desc: '+60 发', cost: 25,
+    show: () => player.owned.smg,
+    can: () => player.weapons.smg.reserve < 180,
+    full: '弹药已满',
+    apply: () => { const s = player.weapons.smg; s.reserve = Math.min(180, s.reserve + 60); }
+  },
+  {
+    id: 'ammo_sniper', name: '狙击弹', desc: '+10 发', cost: 30,
+    show: () => player.owned.sniper,
+    can: () => player.weapons.sniper.reserve < 30,
+    full: '弹药已满',
+    apply: () => { const s = player.weapons.sniper; s.reserve = Math.min(30, s.reserve + 10); }
+  }
+];
+
+function renderShop() {
+  const box = document.getElementById('shopItems');
+  const wallet = document.getElementById('shopCoins');
+  if (!box || !wallet) return;
+  wallet.textContent = String(coins);
+  box.innerHTML = '';
+  for (const item of SHOP_ITEMS) {
+    if (item.show && !item.show()) continue;
+    const ok = item.can();
+    const cost = typeof item.cost === 'function' ? item.cost() : item.cost;
+    const desc = typeof item.desc === 'function' ? item.desc() : item.desc;
+    const affordable = coins >= cost;
+    const btn = document.createElement('button');
+    btn.className = 'shop-item';
+    btn.dataset.id = item.id;
+    btn.disabled = !ok || !affordable;
+    btn.innerHTML =
+      '<span class="si-name">' + item.name + '</span>' +
+      '<span class="si-price">' + cost + '</span>' +
+      '<span class="si-desc">' + desc + (ok ? '' : ' · ' + item.full) + '</span>';
+    box.appendChild(btn);
+  }
+}
+
+function buyItem(id) {
+  const item = SHOP_ITEMS.find(i => i.id === id);
+  if (!item) return;
+  const cost = typeof item.cost === 'function' ? item.cost() : item.cost;
+  if (!item.can() || coins < cost) { sfx('deny'); return; }
+  coins -= cost;
+  item.apply();
+  sfx('buy');
+  renderShop();
+
+  const msg = document.getElementById('shopMsg');
+  if (msg) {
+    let text = '已购买「' + item.name + '」';
+    if (id === 'turret') text += ' · 关闭商店后按 F 部署';
+    if (id === 'upgrade') text += ' · 当前强化 ' + turretLevel + ' 级';
+    msg.textContent = text;
+  }
+}
+
+function openShop() {
+  if (state !== 'playing') return;
+  state = 'shop';
+  mouse.down = false;
+  touch.firing = false;
+  firePointer = null;
+  keys.clear();
+  renderShop();
+  const msg = document.getElementById('shopMsg');
+  if (msg) msg.textContent = '';
+  document.getElementById('shop').classList.remove('hidden');
+}
+
+function closeShop() {
+  if (state !== 'shop') return;
+  state = 'playing';
+  document.getElementById('shop').classList.add('hidden');
+}
+
+document.getElementById('shopItems').addEventListener('click', e => {
+  const btn = e.target.closest ? e.target.closest('.shop-item') : null;
+  if (!btn || btn.disabled) return;
+  buyItem(btn.dataset.id);
+});
+document.getElementById('closeShopBtn').addEventListener('click', closeShop);
+
+/* ============================== 炮塔 ============================== */
+
+function circleFree(x, y, r) {
+  if (x < 40 || y < 40 || x > WORLD_W - 40 || y > WORLD_H - 40) return false;
+  for (const o of obstacles) {
+    if (o.shape === 'rect') {
+      if (rectNearPoint(o, x, y, r)) return false;
+    } else if (dist(o.x, o.y, x, y) < o.r + r) return false;
+  }
+  for (const t of turrets) {
+    if (dist(t.x, t.y, x, y) < t.r + r + 24) return false;
+  }
+  for (const b of barricades) {
+    if (rectNearPoint(b, x, y, r + 16)) return false;
+  }
+  return true;
+}
+
+function deployTurret() {
+  if (state !== 'playing' || !player) return;
+  if (turretKits <= 0) {
+    toast('没有炮塔 · 按 B 打开商店');
+    sfx('deny');
+    return;
+  }
+  if (turrets.length >= turretMax()) {
+    toast('炮塔数量已达上限');
+    sfx('deny');
+    return;
+  }
+  const spots = [[0, 0]];
+  for (const d of [38, 66]) {
+    for (let i = 0; i < 8; i++) {
+      spots.push([Math.cos(i / 8 * TAU) * d, Math.sin(i / 8 * TAU) * d]);
+    }
+  }
+  for (const [ox, oy] of spots) {
+    const x = player.x + ox, y = player.y + oy;
+    if (!circleFree(x, y, TURRET.r + 4)) continue;
+    turrets.push({
+      x, y, r: TURRET.r,
+      hp: TURRET.hp * (1 + 0.1 * turretLevel),
+      maxHp: TURRET.hp * (1 + 0.1 * turretLevel),
+      angle: rand(0, TAU), cd: 0.35, retarget: 0, target: null,
+      flash: 0, hitFlash: 0
+    });
+    turretKits--;
+    sfx('buy');
+    toast('炮塔已部署');
+    return;
+  }
+  toast('这里放不下炮塔');
+  sfx('deny');
+}
+
+function fireTurret(t) {
+  const dmg = TURRET.dmg * (1 + 0.22 * turretLevel);
+  const a = t.angle + rand(-0.035, 0.035);
+  const mx = t.x + Math.cos(t.angle) * 20;
+  const my = t.y + Math.sin(t.angle) * 20;
+  bullets.push({
+    x: mx, y: my, px: mx, py: my,
+    vx: Math.cos(a) * TURRET.bulletSpeed, vy: Math.sin(a) * TURRET.bulletSpeed,
+    dmg, life: TURRET.life, color: '#a9d7ff', pierce: 0, tracer: 13, width: 1.8, hit: null
+  });
+  t.flash = 0.05;
+  lights.push({ x: mx, y: my, r: 120, life: 0.06, max: 0.06 });
+  if (turretSfxCd <= 0) { sfx('turret'); turretSfxCd = 0.08; }
+
+  // 炮塔的枪声和玩家开枪一样会引来丧尸
+  for (const z of zombies) {
+    if (z.dead) continue;
+    if (dist(z.x, z.y, t.x, t.y) < 1250) z.alert = Math.max(z.alert, 6);
+  }
+}
+
+function damageTurret(t, dmg) {
+  if (t.hp <= 0) return;
+  t.hp -= dmg;
+  t.hitFlash = 0.1;
+  blood(t.x, t.y, rand(0, TAU), 2);
+  if (t.hp <= 0) {
+    t.hp = 0;
+    for (let i = 0; i < 22; i++) {
+      particles.push({
+        x: t.x, y: t.y, vx: rand(-220, 220), vy: rand(-220, 220),
+        life: rand(0.3, 0.8), max: 0.8, size: rand(1.5, 4), color: Math.random() < 0.5 ? '#ffb25e' : '#6d7a80', drag: 3.5
+      });
+    }
+    lights.push({ x: t.x, y: t.y, r: 260, life: 0.22, max: 0.22 });
+    cam.shake = Math.max(cam.shake, 7);
+    sfx('destroy');
+    toast('炮塔被摧毁了');
+  }
+}
+
+function updateTurrets(dt) {
+  if (turretSfxCd > 0) turretSfxCd -= dt;
+  for (let i = turrets.length - 1; i >= 0; i--) {
+    const t = turrets[i];
+    if (t.hp <= 0) { turrets.splice(i, 1); continue; }
+    t.flash = Math.max(0, t.flash - dt);
+    t.hitFlash = Math.max(0, t.hitFlash - dt);
+    t.cd -= dt;
+    t.retarget -= dt;
+
+    // 把贴脸的丧尸挤开
+    for (const z of zombies) {
+      if (z.dead) continue;
+      const dx = z.x - t.x, dy = z.y - t.y;
+      const rr = z.r + t.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 0.01 && d2 < rr * rr) {
+        const d = Math.sqrt(d2);
+        z.x = t.x + (dx / d) * rr;
+        z.y = t.y + (dy / d) * rr;
+      }
+    }
+
+    if (t.retarget <= 0 || !t.target || t.target.dead ||
+        dist(t.x, t.y, t.target.x, t.target.y) > TURRET.range) {
+      t.retarget = 0.18;
+      t.target = null;
+      let best = TURRET.range;
+      for (const z of zombies) {
+        if (z.dead) continue;
+        const d = dist(t.x, t.y, z.x, z.y);
+        if (d < best && hasLOS(t.x, t.y, z.x, z.y)) { best = d; t.target = z; }
+      }
+    }
+
+    if (t.target && !t.target.dead) {
+      const want = Math.atan2(t.target.y - t.y, t.target.x - t.x);
+      t.angle += normAngle(want - t.angle) * Math.min(1, dt * 9);
+      if (t.cd <= 0 && Math.abs(normAngle(want - t.angle)) < 0.55) {
+        t.cd = TURRET.rate * (1 - 0.07 * turretLevel);
+        fireTurret(t);
+      }
+    }
+  }
+}
+
+function barricadeSpotFree(x, y, w, h) {
+  if (x < 30 || y < 30 || x + w > WORLD_W - 30 || y + h > WORLD_H - 30) return false;
+  const r = { x, y, w, h };
+  for (const o of obstacles) {
+    if (o.shape === 'rect') {
+      if (rectsOverlap(r, o)) return false;
+    } else if (rectNearPoint(r, o.x, o.y, o.r + 8)) return false;
+  }
+  for (const b of barricades) {
+    if (rectsOverlap(r, b)) return false;
+  }
+  for (const t of turrets) {
+    if (rectNearPoint(r, t.x, t.y, t.r + 16)) return false;
+  }
+  return true;
+}
+
+function deployBarricade() {
+  if (state !== 'playing' || !player) return;
+  if (barricadeKits <= 0) { toast('没有掩体 · 按 B 打开商店'); sfx('deny'); return; }
+  if (barricades.length >= barricadeMax()) { toast('掩体数量已达上限'); sfx('deny'); return; }
+
+  const horiz = Math.abs(Math.sin(player.angle)) > Math.abs(Math.cos(player.angle));
+  const w = horiz ? BARRICADE.length : BARRICADE.thickness;
+  const h = horiz ? BARRICADE.thickness : BARRICADE.length;
+
+  const spots = [[player.x + Math.cos(player.angle) * 52, player.y + Math.sin(player.angle) * 52], [player.x, player.y]];
+  for (const d of [40, 72]) {
+    for (let i = 0; i < 8; i++) {
+      spots.push([player.x + Math.cos(i / 8 * TAU) * d, player.y + Math.sin(i / 8 * TAU) * d]);
+    }
+  }
+
+  for (const [cx, cy] of spots) {
+    const x = cx - w / 2, y = cy - h / 2;
+    if (!barricadeSpotFree(x, y, w, h)) continue;
+    barricades.push({
+      x, y, w, h,
+      hp: BARRICADE.hp * (1 + 0.25 * barricadeLevel),
+      maxHp: BARRICADE.hp * (1 + 0.25 * barricadeLevel),
+      hitFlash: 0
+    });
+    barricadeKits--;
+    sfx('buy');
+    toast('掩体已部署');
+    return;
+  }
+  toast('这里放不下掩体');
+  sfx('deny');
+}
+
+function resolveBarricades(e) {
+  for (const b of barricades) {
+    if (b.hp <= 0) continue;
+    const cx = clamp(e.x, b.x, b.x + b.w);
+    const cy = clamp(e.y, b.y, b.y + b.h);
+    const dx = e.x - cx, dy = e.y - cy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= e.r * e.r) continue;
+    if (d2 > 0.0001) {
+      const d = Math.sqrt(d2);
+      const push = e.r - d;
+      e.x += (dx / d) * push;
+      e.y += (dy / d) * push;
+    } else {
+      const dl = e.x - b.x, dr = b.x + b.w - e.x;
+      const dt2 = e.y - b.y, db = b.y + b.h - e.y;
+      const m = Math.min(dl, dr, dt2, db);
+      if (m === dl) e.x = b.x - e.r;
+      else if (m === dr) e.x = b.x + b.w + e.r;
+      else if (m === dt2) e.y = b.y - e.r;
+      else e.y = b.y + b.h + e.r;
+    }
+  }
+}
+
+function nearestBarricade(x, y) {
+  let best = null, bd = 1e9;
+  for (const b of barricades) {
+    if (b.hp <= 0) continue;
+    const cx = clamp(x, b.x, b.x + b.w), cy = clamp(y, b.y, b.y + b.h);
+    const d = Math.hypot(x - cx, y - cy);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return { b: best, d: bd };
+}
+
+function damageBarricade(b, dmg) {
+  if (!b || b.hp <= 0) return;
+  b.hp -= dmg;
+  b.hitFlash = 0.12;
+  if (b.hp <= 0) {
+    b.hp = 0;
+    for (let i = 0; i < 18; i++) {
+      particles.push({
+        x: b.x + b.w / 2, y: b.y + b.h / 2,
+        vx: rand(-200, 200), vy: rand(-200, 200),
+        life: rand(0.25, 0.7), max: 0.7, size: rand(1.5, 4),
+        color: Math.random() < 0.5 ? '#7a6748' : '#4e4331', drag: 3.5
+      });
+    }
+    lights.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, r: 180, life: 0.18, max: 0.18 });
+    cam.shake = Math.max(cam.shake, 5);
+    sfx('destroy');
+    toast('掩体被破坏');
+  }
+}
+
+function updateBarricades(dt) {
+  for (let i = barricades.length - 1; i >= 0; i--) {
+    const b = barricades[i];
+    b.hitFlash = Math.max(0, b.hitFlash - dt);
+    if (b.hp <= 0) barricades.splice(i, 1);
+  }
+}
+
+function updateFloaters(dt) {
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i];
+    f.life -= dt;
+    f.y -= 26 * dt;
+    if (f.life <= 0) floaters.splice(i, 1);
+  }
+}
+
+/* ============================== 玩家 ============================== */
+
+function toast(text) {
+  toastText = text;
+  toastT = 2.8;
+}
+
+function cycleWeapon() {
+  const order = ['pistol', 'shotgun', 'smg', 'sniper', 'laser'];
+  const owned = order.filter(k => player.owned[k]);
+  if (!owned.length) return;
+  const i = owned.indexOf(player.weapon);
+  switchWeapon(owned[(i + 1) % owned.length]);
+}
+
+function switchWeapon(name) {
+  if (!player || !player.owned[name] || player.weapon === name) {
+    if (player && !player.owned[name]) sfx('empty');
+    return;
+  }
+  player.weapon = name;
+  player.reloadT = 0;
+  player.fireCd = Math.max(player.fireCd, 0.15);
+  sfx('empty');
+}
+
+function startReload() {
+  if (state !== 'playing' || player.reloadT > 0) return;
+  const def = WEAPONS[player.weapon];
+  if (def.noReload) return;
+  const st = player.weapons[player.weapon];
+  if (st.mag >= def.magSize || st.reserve <= 0) return;
+  player.reloadT = def.reloadTime;
+  player.reloadTotal = def.reloadTime;
+  sfx('reload');
+}
+function completeReload() {
+  const def = WEAPONS[player.weapon];
+  const st = player.weapons[player.weapon];
+  const need = def.magSize - st.mag;
+  const take = Math.min(need, st.reserve);
+  st.mag += take;
+  st.reserve -= take;
+  player.fireCd = Math.max(player.fireCd, 0.12);
+}
+
+function updatePlayer(dt) {
+  const def = WEAPONS[player.weapon];
+  player.fireCd = Math.max(0, player.fireCd - dt);
+  player.meleeCd = Math.max(0, player.meleeCd - dt);
+  player.swing = Math.max(0, player.swing - dt * 3.2);
+  player.muzzle = Math.max(0, player.muzzle - dt);
+  player.hurt = Math.max(0, player.hurt - dt);
+  crossSpread = Math.max(0, crossSpread - dt * 4);
+
+  if (player.reloadT > 0) {
+    player.reloadT -= dt;
+    if (player.reloadT <= 0) { player.reloadT = 0; completeReload(); }
+  }
+
+  // 中毒持续掉血
+  if (player.poisonT > 0) {
+    player.poisonT -= dt;
+    player.hp -= player.poisonDps * dt;
+    if (player.poisonT <= 0) { player.poisonT = 0; player.poisonDps = 0; }
+    if (player.hp <= 0) {
+      player.hp = 0;
+      gameOver();
+      return;
+    }
+  }
+
+  // 蓝色大肥鱼的治疗
+  if (player.healT > 0) {
+    player.healT -= dt;
+    player.hp = Math.min(player.maxHp, player.hp + player.healDps * dt);
+    if (Math.random() < dt * 7) {
+      particles.push({
+        x: player.x + rand(-14, 14), y: player.y + rand(-14, 14),
+        vx: rand(-8, 8), vy: rand(-34, -14),
+        life: rand(0.5, 0.9), max: 0.9, size: rand(1.5, 3),
+        color: Math.random() < 0.5 ? '#8fe08a' : '#c8f0a8', drag: 1
+      });
+    }
+    if (player.healT <= 0) { player.healT = 0; player.healDps = 0; }
+  }
+
+  let ix = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  let iy = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
+  if (IS_TOUCH) { ix += touch.moveX; iy += touch.moveY; }
+  const moving = ix !== 0 || iy !== 0;
+  let sprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moving && !player.sprintLock && player.stamina > 0;
+
+  if (sprint) {
+    player.stamina -= 30 * dt;
+    if (player.stamina <= 0) { player.stamina = 0; player.sprintLock = true; sprint = false; }
+  } else {
+    player.stamina = Math.min(player.maxStamina, player.stamina + 19 * dt);
+    if (player.sprintLock && player.stamina > 30) player.sprintLock = false;
+  }
+  player.sprinting = sprint;
+
+  let bound = false;
+  for (const h of hazards) {
+    if (h.type === 'binding' && dist(player.x, player.y, h.x, h.y) < h.r) { bound = true; break; }
+  }
+
+  const speed = 186 * (sprint ? 1.52 : 1) * (player.reloadT > 0 ? 0.9 : 1) * (player.hp < 30 ? 0.92 : 1) * (bound ? 0.65 : 1);
+  if (moving) {
+    const m = Math.hypot(ix, iy);
+    ix /= m; iy /= m;
+    player.walk += dt * (sprint ? 15 : 9);
+  }
+  const k = Math.min(1, 13 * dt);
+  player.vx += (ix * speed - player.vx) * k;
+  player.vy += (iy * speed - player.vy) * k;
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  resolveObstacles(player);
+  player.x = clamp(player.x, 20, WORLD_W - 20);
+  player.y = clamp(player.y, 20, WORLD_H - 20);
+
+  // 法阵限制：无法离开圈内
+  for (const h of hazards) {
+    if (h.type !== 'binding') continue;
+    const dx = player.x - h.x, dy = player.y - h.y;
+    const dd = Math.hypot(dx, dy);
+    const lim = h.r - player.r;
+    if (dd > lim && dd > 0.001) {
+      player.x = h.x + (dx / dd) * lim;
+      player.y = h.y + (dy / dd) * lim;
+    }
+  }
+
+  if (IS_TOUCH) {
+    // 右摇杆只负责瞄准；松手后保持最后一次方向，开火由独立按钮控制
+    if (touch.aimId !== null && touch.aimLen > 6) {
+      player.angle = touch.aimAngle;
+    }
+  } else {
+    const mwx = mouse.x + cam.x, mwy = mouse.y + cam.y;
+    player.angle = Math.atan2(mwy - player.y, mwx - player.x);
+  }
+
+  if ((mouse.down || (IS_TOUCH && touch.firing)) && state === 'playing') tryFire();
+}
+
+function tryFire() {
+  if (player.reloadT > 0 || player.fireCd > 0) return;
+  const def = WEAPONS[player.weapon];
+  const st = player.weapons[player.weapon];
+  if (st.mag <= 0) {
+    if (def.noReload) { sfx('empty'); player.fireCd = 0.35; }
+    else if (st.reserve > 0) startReload();
+    else { sfx('empty'); player.fireCd = 0.3; }
+    return;
+  }
+  st.mag--;
+  player.fireCd = def.rate;
+  player.muzzle = 0.06;
+  crossSpread = Math.min(2.4, crossSpread + 1);
+  cam.shake = Math.max(cam.shake, def.kick);
+  player.vx -= Math.cos(player.angle) * def.kick * 4;
+  player.vy -= Math.sin(player.angle) * def.kick * 4;
+
+  const mx = player.x + Math.cos(player.angle) * (def.muzzle || 23);
+  const my = player.y + Math.sin(player.angle) * (def.muzzle || 23);
+
+  if (def.hitscan) {
+    fireLaserBeam(mx, my, def);
+    for (const z of zombies) {
+      if (z.dead) continue;
+      if (dist(z.x, z.y, player.x, player.y) < (def.noise || 1350)) z.alert = Math.max(z.alert, 6);
+    }
+    return;
+  }
+
+  const base = player.angle + rand(-def.spread, def.spread);
+  for (let i = 0; i < def.pellets; i++) {
+    const a = base + (def.pellets > 1 ? rand(-def.spread, def.spread) : 0);
+    bullets.push({
+      x: mx, y: my, px: mx, py: my,
+      vx: Math.cos(a) * def.bulletSpeed, vy: Math.sin(a) * def.bulletSpeed,
+      dmg: def.dmg, life: def.range / def.bulletSpeed, color: def.color,
+      pierce: def.pierce, tracer: def.tracer, width: def.width, hit: null
+    });
+  }
+  for (let i = 0; i < 4; i++) {
+    particles.push({
+      x: mx, y: my, vx: Math.cos(base) * rand(40, 160) + rand(-40, 40),
+      vy: Math.sin(base) * rand(40, 160) + rand(-40, 40),
+      life: 0.12, max: 0.12, size: rand(1, 2.4), color: '#ffcf8a'
+    });
+  }
+  lights.push({ x: mx, y: my, r: def.flashR, life: 0.1, max: 0.1 });
+  sfx(def.sfx);
+
+  for (const z of zombies) {
+    if (z.dead) continue;
+    if (dist(z.x, z.y, player.x, player.y) < (def.noise || 1350)) z.alert = Math.max(z.alert, 6);
+  }
+  if (st.mag === 0 && st.reserve > 0) startReload();
+}
+
+function spawnBeamAt(x, y, ang, dmg, isAlly) {
+  const def = WEAPONS.laser;
+  const dx = Math.cos(ang), dy = Math.sin(ang);
+
+  // 光束只会被房屋挡住；方向与位置在此刻锁定
+  let wallDist = def.range;
+  for (let d = 14; d < def.range; d += 10) {
+    if (laserBlocked(x + dx * d, y + dy * d)) { wallDist = d - 10; break; }
+  }
+  if (wallDist < 24) wallDist = 24;
+
+  beams.push({
+    x1: x, y1: y,
+    x2: x + dx * wallDist, y2: y + dy * wallDist,
+    life: def.beamLife, max: def.beamLife, tick: 0, dmg,
+    ally: !!isAlly
+  });
+  lights.push({ x, y, r: isAlly ? 250 : def.flashR, life: 0.16, max: 0.16 });
+  sfx('laser');
+}
+
+function fireLaserBeam(x, y, def) {
+  spawnBeamAt(x, y, player.angle, def.dmg, false);
+  cam.shake = Math.max(cam.shake, 5);
+}
+
+function updateAlly(dt) {
+  if (!ally) return;
+
+  // 距离过远才主动靠近；贴近时保持原位
+  const near = dist(ally.x, ally.y, player.x, player.y);
+  if (near > 120) {
+    const tx = player.x - 46;
+    const ty = player.y + 18;
+    const dT = dist(ally.x, ally.y, tx, ty);
+    if (dT > 3) {
+      const a = Math.atan2(ty - ally.y, tx - ally.x);
+      const step = Math.min(dT, 300 * dt);
+      ally.x += Math.cos(a) * step;
+      ally.y += Math.sin(a) * step;
+    }
+  }
+  ally.bob += dt * 3;
+
+  // 好感度每 2 秒 -1
+  ally.affCd -= dt;
+  if (ally.affCd <= 0) {
+    ally.affCd = 2;
+    if (ally.affection > 0) {
+      const before = ally.affection;
+      ally.affection = Math.max(0, ally.affection - 1);
+      if (before >= 10 && ally.affection < 10) {
+        toast('蓝色大肥鱼饿坏了 · 停止攻击与治疗');
+        player.healT = 0;
+        player.healDps = 0;
+      }
+    }
+  }
+
+  const enhanced = ally.affection > 67;
+  if (enhanced !== ally.enhanced) {
+    ally.enhanced = enhanced;
+    if (enhanced) toast('蓝色大肥鱼进入强化状态');
+  }
+  if (enhanced) {
+    ally.heartCd = (ally.heartCd || 0) - dt;
+    if (ally.heartCd <= 0) {
+      ally.heartCd = 0.3;
+      particles.push({
+        x: ally.x + rand(-16, 16), y: ally.y + rand(-16, 6),
+        vx: rand(-15, 15), vy: rand(-55, -30),
+        life: rand(0.8, 1.4), max: 1.4, size: rand(3, 5.5),
+        color: Math.random() < 0.5 ? '#ff9ac8' : '#ffc0dc', drag: 1, heart: true
+      });
+    }
+  }
+
+  // 好感 ≥10 时，玩家血量低于 30% 自动治疗：每秒 6 点，持续 10 秒
+  if (ally.affection >= 10) {
+    ally.healCd = Math.max(0, (ally.healCd || 0) - dt);
+    if (ally.healCd <= 0 && player.healT <= 0 && player.hp < player.maxHp * 0.3) {
+      player.healT = 10;
+      player.healDps = 6;
+      ally.healCd = 25;
+      toast('蓝色大肥鱼为你治疗');
+    }
+  } else if (player.healT > 0) {
+    player.healT = 0;
+    player.healDps = 0;
+  }
+
+  ally.beamCd -= dt;
+  if (ally.affection >= 10 && ally.beamCd <= 0) {
+    const target = findAllyTarget();
+    if (target) {
+      const dmg = WEAPONS.laser.dmg * 0.75;
+      const ang = Math.atan2(target.y - ally.y, target.x - ally.x);
+      spawnBeamAt(ally.x, ally.y, ang, dmg, true);
+      ally.beamCd = enhanced ? 1.5 : 3;
+    } else {
+      ally.beamCd = 0.4;
+    }
+  }
+}
+
+function findAllyTarget() {
+  let best = null, bd = 900;
+  for (const z of zombies) {
+    if (z.dead) continue;
+    const d = dist(ally.x, ally.y, z.x, z.y);
+    if (d < bd && hasLOS(ally.x, ally.y, z.x, z.y)) { bd = d; best = z; }
+  }
+  return best;
+}
+
+function applyBeamDamage(b) {
+  const dx = b.x2 - b.x1, dy = b.y2 - b.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  for (const z of zombies) {
+    if (z.dead) continue;
+    const ox = z.x - b.x1, oy = z.y - b.y1;
+    const along = ox * ux + oy * uy;
+    if (along < 0 || along > len) continue;
+    if (Math.abs(ox * uy - oy * ux) > z.r + 8) continue;
+    damageZombie(z, b.dmg, Math.atan2(uy, ux));
+    for (let i = 0; i < 2; i++) {
+      particles.push({
+        x: z.x, y: z.y, vx: rand(-90, 90), vy: rand(-90, 90),
+        life: rand(0.15, 0.4), max: 0.4, size: rand(1.5, 3), color: i ? '#9defff' : '#e8ffff', drag: 4
+      });
+    }
+  }
+}
+
+function melee() {
+  if (state !== 'playing' || !player || player.meleeCd > 0) return;
+  player.meleeCd = 0.55;
+  player.swing = 1;
+  sfx('melee');
+  for (const z of zombies) {
+    if (z.dead) continue;
+    const d = dist(z.x, z.y, player.x, player.y);
+    if (d > 66 + z.r) continue;
+    const a = Math.atan2(z.y - player.y, z.x - player.x);
+    if (Math.abs(normAngle(a - player.angle)) < 1.05) {
+      damageZombie(z, 58, player.angle);
+      z.x += Math.cos(a) * 14;
+      z.y += Math.sin(a) * 14;
+    }
+  }
+}
+
+function poisonPlayer(seconds, dps) {
+  if (!player || player.hp <= 0) return;
+  player.poisonT = Math.max(player.poisonT, seconds);
+  player.poisonDps = Math.max(player.poisonDps, dps);
+}
+
+function hurtPlayer(dmg) {
+  if (state !== 'playing') return;
+  player.hp -= dmg;
+  hurtFlash = 0.55;
+  cam.shake = Math.max(cam.shake, 8);
+  sfx('hurt');
+  blood(player.x, player.y, player.angle + Math.PI, 9);
+  if (player.hp <= 0) {
+    player.hp = 0;
+    gameOver();
+  }
+}
+
+function gameOver() {
+  state = 'dead';
+  mouse.down = false;
+  touch.firing = false;
+  firePointer = null;
+  blood(player.x, player.y, rand(0, TAU), 40);
+  decals.push({ x: player.x, y: player.y, r: 34, a: 0.6 });
+  const t = elapsed;
+  const mm = String(Math.floor(t / 60)).padStart(2, '0');
+  const ss = String(Math.floor(t % 60)).padStart(2, '0');
+  document.getElementById('deadStats').innerHTML =
+    '<div class="stat"><i>生存时间</i><b>' + mm + ':' + ss + '</b></div>' +
+    '<div class="stat"><i>击杀</i><b>' + kills + '</b></div>' +
+    '<div class="stat"><i>得分</i><b>' + score + '</b></div>';
+  setTimeout(() => document.getElementById('dead').classList.remove('hidden'), 420);
+}
+
+function togglePause() {
+  if (state === 'playing') {
+    state = 'paused';
+    mouse.down = false;
+    touch.firing = false;
+    firePointer = null;
+    keys.clear();
+  } else if (state === 'paused') {
+    state = 'playing';
+  }
+}
+
+/* ============================== 碰撞 ============================== */
+
+function resolveObstacles(e) {
+  for (const o of obstacles) {
+    if (o.shape === 'rect') {
+      const cx = clamp(e.x, o.x, o.x + o.w);
+      const cy = clamp(e.y, o.y, o.y + o.h);
+      let dx = e.x - cx, dy = e.y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < e.r * e.r) {
+        if (d2 > 0.0001) {
+          const d = Math.sqrt(d2);
+          const push = e.r - d;
+          e.x += (dx / d) * push;
+          e.y += (dy / d) * push;
+        } else {
+          const dl = e.x - o.x, dr = o.x + o.w - e.x;
+          const dt2 = e.y - o.y, db = o.y + o.h - e.y;
+          const m = Math.min(dl, dr, dt2, db);
+          if (m === dl) e.x = o.x - e.r;
+          else if (m === dr) e.x = o.x + o.w + e.r;
+          else if (m === dt2) e.y = o.y - e.r;
+          else e.y = o.y + o.h + e.r;
+        }
+      }
+    } else {
+      const dx = e.x - o.x, dy = e.y - o.y;
+      const rr = e.r + o.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < rr * rr && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        e.x = o.x + (dx / d) * rr;
+        e.y = o.y + (dy / d) * rr;
+      }
+    }
+  }
+}
+
+function hasLOS(x1, y1, x2, y2) {
+  for (const o of obstacles) {
+    if (o.kind === 'tree') continue;
+    if (o.shape === 'rect') {
+      if (segRect(x1, y1, x2, y2, o)) return false;
+    } else if (segCircle(x1, y1, x2, y2, o.x, o.y, o.r)) return false;
+  }
+  return true;
+}
+
+/* ============================== 丧尸 ============================== */
+
+const Z_TYPES = {
+  walker:  { hp: 46, speed: 44, r: 14, dmg: 9, score: 100, coin: 3, color: '#3f4c3a' },
+  runner:  { hp: 32, speed: 108, r: 13, dmg: 7, score: 150, coin: 5, color: '#4a4436' },
+  brute:   { hp: 210, speed: 34, r: 23, dmg: 24, score: 350, coin: 14, color: '#4c453a' },
+  spitter: { hp: 60, speed: 62, r: 15, dmg: 8, score: 220, coin: 6, color: '#4f5f33' },
+  bloater: { hp: 90, speed: 38, r: 18, dmg: 10, score: 260, coin: 8, color: '#5d5c33' },
+  boss:    { hp: 820, speed: 31, r: 33, dmg: 26, score: 2000, coin: 100, color: '#5a3a40' },
+  despair: { hp: 2600, speed: 25, r: 46, dmg: 30, score: 6000, coin: 500, color: '#3a2a46' },
+  ultimate: { hp: 3900, speed: 34, r: 54, dmg: 34, score: 12000, coin: 1000, color: '#6a2a4a' },
+  crimson: { hp: 95, speed: 58, r: 16, dmg: 9, score: 320, coin: 9, color: '#6a2a2a' },
+  minion:  { hp: 26, speed: 155, r: 11, dmg: 6, score: 60, coin: 2, color: '#5b4a6a' }
+};
+
+function spawnZombie(minD, maxD, forced) {
+  let type = forced || 'walker';
+  if (!forced) {
+    const r = Math.random();
+    if (elapsed > 95 && r > 0.86) type = 'brute';
+    else if (elapsed > 72 && r > 0.75) type = 'bloater';
+    else if (elapsed > 48 && r > 0.63) type = (wave > 15 && r > 0.69) ? 'crimson' : 'spitter';
+    else if (elapsed > 45 && r < 0.22) type = 'runner';
+  }
+  const def = Z_TYPES[type];
+  const hpScale = (type === 'despair' || type === 'ultimate') ? 1 + elapsed / 900
+    : (type === 'boss' ? 1 + elapsed / 240 : 1 + elapsed / 300);
+
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const a = rand(0, TAU);
+    const d = type === 'ultimate' ? rand(880, 1080)
+      : (type === 'despair' ? rand(820, 1080)
+      : (type === 'boss' ? rand(820, 980) : rand(minD || 660, maxD || 980)));
+    const x = player.x + Math.cos(a) * d;
+    const y = player.y + Math.sin(a) * d;
+    if (x < 40 || y < 40 || x > WORLD_W - 40 || y > WORLD_H - 40) continue;
+    let blocked = false;
+    const pad = type === 'ultimate' ? 76 : (type === 'despair' ? 62 : 26);
+    for (const o of obstacles) {
+      if (o.shape === 'rect' && rectNearPoint(o, x, y, pad)) { blocked = true; break; }
+      if (o.shape === 'circle' && dist(o.x, o.y, x, y) < o.r + pad) { blocked = true; break; }
+    }
+    if (!blocked && rooms.some(rm => x > rm.x && x < rm.x + rm.w && y > rm.y && y < rm.y + rm.h)) blocked = true;
+    if (blocked) continue;
+    if ((type === 'boss' || type === 'despair' || type === 'ultimate') && attempt < 12 && !hasLOS(x, y, player.x, player.y)) continue;
+
+    zombies.push({
+      id: nextZombieId++,
+      type, x, y, r: def.r, speed: def.speed * rand(0.88, 1.12),
+      hp: def.hp * hpScale, maxHp: def.hp * hpScale,
+      dmg: def.dmg, score: def.score, coin: def.coin, color: def.color,
+      ang: a + Math.PI, alert: (type === 'boss' || type === 'despair' || type === 'ultimate' || type === 'minion') ? 999 : 0,
+      perceive: rand(0, 0.4), attackCd: rand(0, 0.5), skillCd: rand(1, 2.4),
+      hitFlash: 0, phase: rand(0, TAU), lunge: 0,
+      wx: 0, wy: 0, wanderT: 0, dead: false, exploded: false, bob: rand(0, TAU),
+      enraged: false, summonCd: 5, rayCd: 3, burst: 0, burstT: 0
+    });
+    return;
+  }
+}
+
+function spawnMinion(x, y) {
+  const def = Z_TYPES.minion;
+  zombies.push({
+    id: nextZombieId++, type: 'minion', x, y, r: def.r,
+    speed: def.speed * rand(0.9, 1.1),
+    hp: def.hp, maxHp: def.hp,
+    dmg: def.dmg, score: def.score, coin: def.coin, color: def.color,
+    ang: rand(0, TAU), alert: 999, perceive: 0, attackCd: 0, skillCd: 0,
+    hitFlash: 0, phase: rand(0, TAU), lunge: 0,
+    wx: 0, wy: 0, wanderT: 0, dead: false, exploded: false, bob: rand(0, TAU),
+    enraged: false, summonCd: 0, rayCd: 0
+  });
+  for (let i = 0; i < 9; i++) {
+    particles.push({
+      x, y, vx: rand(-130, 130), vy: rand(-130, 130),
+      life: rand(0.2, 0.55), max: 0.55, size: rand(1.5, 3.5), color: '#a07ac8', drag: 4
+    });
+  }
+}
+
+function fireAcidShot(z, dmg, crimson) {
+  const a = Math.atan2(player.y - z.y, player.x - z.x) + rand(-0.03, 0.03);
+  hazards.push({
+    type: 'acid',
+    x: z.x + Math.cos(a) * 16, y: z.y + Math.sin(a) * 16,
+    vx: Math.cos(a) * 330, vy: Math.sin(a) * 330,
+    life: 2.2, r: 7, dmg,
+    crimson: !!crimson
+  });
+  sfx('spit');
+}
+
+function updateZombies(dt) {
+  const px = player.x, py = player.y;
+
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    const z = zombies[i];
+    if (z.dead) { zombies.splice(i, 1); continue; }
+
+    z.hitFlash = Math.max(0, z.hitFlash - dt);
+    z.attackCd -= dt;
+    z.skillCd -= dt;
+    z.lunge = Math.max(0, z.lunge - dt);
+    if (z.alert > 0) z.alert -= dt;
+    // Boss / 绝望者 / 究极绝望者 / 随从全图锁定玩家
+    if (z.type === 'boss' || z.type === 'despair' || z.type === 'ultimate' || z.type === 'minion') z.alert = 999;
+
+    const d = dist(z.x, z.y, px, py);
+    z.perceive -= dt;
+    if (z.alert <= 0 && z.perceive <= 0) {
+      z.perceive = rand(0.2, 0.45);
+      if (d < 560 && hasLOS(z.x, z.y, px, py)) z.alert = 9;
+    }
+
+    let tx, ty;
+    let turretTarget = null;
+    if (z.alert > 0) {
+      if (z.type !== 'boss' && z.type !== 'despair' && z.type !== 'ultimate') {
+        let bestT = 300;
+        for (const t of turrets) {
+          if (t.hp <= 0) continue;
+          const td = dist(z.x, z.y, t.x, t.y);
+          if (td < bestT) { bestT = td; turretTarget = t; }
+        }
+      }
+      if (turretTarget) { tx = turretTarget.x; ty = turretTarget.y; }
+      else { tx = px; ty = py; }
+    } else {
+      z.wanderT -= dt;
+      if (!z.wx || z.wanderT <= 0 || dist(z.x, z.y, z.wx, z.wy) < 40) {
+        z.wx = clamp(z.x + rand(-280, 280), 60, WORLD_W - 60);
+        z.wy = clamp(z.y + rand(-280, 280), 60, WORLD_H - 60);
+        z.wanderT = rand(3, 7);
+      }
+      tx = z.wx; ty = z.wy;
+    }
+
+    const dx = tx - z.x, dy = ty - z.y;
+    const targetAng = Math.atan2(dy, dx);
+    z.ang += normAngle(targetAng - z.ang) * Math.min(1, dt * 5.5);
+
+    const sp = z.speed * (z.alert > 0 ? 1 : 0.42) * (1 + Math.sin(elapsed * 1.7 + z.phase) * 0.09) * (z.lunge > 0 ? 0.3 : 1);
+    // 毒液丧尸会和你保持距离
+    const moveAng = ((z.type === 'spitter' || z.type === 'crimson') && z.alert > 0 && d < 190) ? z.ang + Math.PI : z.ang;
+    const bx = z.x, by = z.y;
+    z.x += Math.cos(moveAng) * sp * dt;
+    z.y += Math.sin(moveAng) * sp * dt;
+    resolveObstacles(z);
+    resolveBarricades(z);
+
+    // 撞墙后贴着墙绕行，避免整齐地卡在建筑前
+    if (z.alert > 0 && sp > 1) {
+      const moved = dist(bx, by, z.x, z.y);
+      if (moved < sp * dt * 0.4) {
+        if (!z.side) z.side = Math.random() < 0.5 ? -1 : 1;
+        z.x += -Math.sin(z.ang) * z.side * sp * dt;
+        z.y += Math.cos(z.ang) * z.side * sp * dt;
+        resolveObstacles(z);
+        resolveBarricades(z);
+        z.ang += z.side * 1.9 * dt;
+      } else {
+        z.side = 0;
+      }
+    }
+
+    // Boss 追人兜底：长时间卡住且离得远，就换到附近能看到玩家的位置
+    if (z.type === 'boss' || z.type === 'despair' || z.type === 'ultimate') {
+      const dNow = dist(z.x, z.y, px, py);
+      z.trackT = (z.trackT || 0) + dt;
+      if (z.trackT > 1.2) {
+        z.trackT = 0;
+        if (z.lastDist !== undefined && dNow > z.lastDist - 12) z.stuckCount = (z.stuckCount || 0) + 1;
+        else z.stuckCount = 0;
+        z.lastDist = dNow;
+        if ((z.stuckCount || 0) >= 5 && dNow > 900) {
+          for (let k = 0; k < 16; k++) {
+            const a2 = rand(0, TAU), dd = rand(620, 760);
+            const nx = player.x + Math.cos(a2) * dd;
+            const ny = player.y + Math.sin(a2) * dd;
+            if (circleFree(nx, ny, 32) && hasLOS(nx, ny, player.x, player.y)) {
+              z.x = nx;
+              z.y = ny;
+              z.stuckCount = 0;
+              z.lastDist = dd;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // 绝望者：死亡光线 / 半血狂暴召唤
+    if (z.type === 'despair') {
+      if (!z.enraged && z.hp < z.maxHp * 0.5) {
+        z.enraged = true;
+        z.speed *= 1.75;
+        toast('绝望者进入狂暴状态！');
+        sfx('boss');
+        cam.shake = Math.max(cam.shake, 14);
+        lights.push({ x: z.x, y: z.y, r: 430, life: 0.4, max: 0.4 });
+      }
+      if (z.enraged) {
+        z.summonCd -= dt;
+        if (z.summonCd <= 0) {
+          z.summonCd = 6;
+          let count = 0;
+          for (const zz of zombies) if (zz.type === 'minion' && !zz.dead) count++;
+          const n = Math.min(3, 9 - count);
+          for (let i = 0; i < n; i++) {
+            const a2 = rand(0, TAU), dd = rand(50, 110);
+            spawnMinion(z.x + Math.cos(a2) * dd, z.y + Math.sin(a2) * dd);
+          }
+          if (n > 0) { toast('绝望者召唤了随从'); sfx('boss'); }
+        }
+      }
+      if (z.alert > 0 && z.skillCd <= 0) {
+        const dp = dist(z.x, z.y, px, py);
+        if (dp > 180 && dp < 950 && hasLOS(z.x, z.y, px, py)) {
+          z.skillCd = z.enraged ? 3.4 : 5.2;
+          hazards.push({
+            type: 'deathray',
+            x: z.x, y: z.y,
+            ang: Math.atan2(py - z.y, px - z.x),
+            t: 0, aim: 0.9, fire: 0.32, dmg: 80, range: 1050, fired: false
+          });
+          sfx('charge');
+        }
+      }
+    }
+
+    // 究极绝望者：狂暴 / 召唤 / 法阵 / 三道死亡光线
+    if (z.type === 'ultimate') {
+      if (!z.enraged && z.hp < z.maxHp * 0.5) {
+        z.enraged = true;
+        toast('究极绝望者进入狂暴状态！');
+        sfx('boss');
+        cam.shake = Math.max(cam.shake, 18);
+        lights.push({ x: z.x, y: z.y, r: 540, life: 0.5, max: 0.5 });
+        z.summonCd = 2.5;
+        z.bindCd = 1.5;
+      }
+      if (z.enraged) {
+        z.summonCd -= dt;
+        if (z.summonCd <= 0) {
+          z.summonCd = 6;
+          let count = 0;
+          for (const zz of zombies) if (zz.type === 'minion' && !zz.dead) count++;
+          const n = Math.min(5, 14 - count);
+          for (let i = 0; i < n; i++) {
+            const a2 = rand(0, TAU), dd = rand(50, 120);
+            spawnMinion(z.x + Math.cos(a2) * dd, z.y + Math.sin(a2) * dd);
+          }
+          if (n > 0) { toast('究极绝望者召来了尸群'); sfx('boss'); }
+        }
+        z.bindCd -= dt;
+        if (z.bindCd <= 0 && dist(z.x, z.y, px, py) < 750) {
+          z.bindCd = 9;
+          hazards.push({ type: 'binding', x: px, y: py, r: 150, t: 0, dur: 4, spin: 0 });
+          toast('法阵锁住了你的行动');
+          sfx('charge');
+        }
+      }
+      if (z.alert > 0 && z.skillCd <= 0) {
+        const dp = dist(z.x, z.y, px, py);
+        if (dp > 180 && dp < 1000 && hasLOS(z.x, z.y, px, py)) {
+          z.skillCd = z.enraged ? 2.6 : 4.2;
+          const base = Math.atan2(py - z.y, px - z.x);
+          for (let i = -1; i <= 1; i++) {
+            hazards.push({
+              type: 'deathray',
+              x: z.x, y: z.y,
+              ang: base + i * 0.2,
+              t: 0, aim: 0.9, fire: 0.32, dmg: 80, range: 1100, fired: false
+            });
+          }
+          sfx('charge');
+        }
+      }
+    }
+
+    // 毒液丧尸 / 猩红毒液丧尸：中距离吐酸
+    if ((z.type === 'spitter' || z.type === 'crimson') && z.alert > 0 && z.attackCd <= 0) {
+      const dp = dist(z.x, z.y, px, py);
+      if (dp > 130 && dp < 470 && hasLOS(z.x, z.y, px, py)) {
+        const crimson = z.type === 'crimson';
+        z.attackCd = crimson ? rand(3.4, 4.2) : rand(2.2, 2.9);
+        if (crimson) {
+          z.burst = 3;
+          z.burstT = 0;
+        } else {
+          fireAcidShot(z, 12, false);
+        }
+        z.lunge = 0.25;
+      }
+    }
+    if (z.burst > 0) {
+      z.burstT -= dt;
+      if (z.burstT <= 0) {
+        z.burstT = 0.15;
+        z.burst--;
+        fireAcidShot(z, 18, true);
+      }
+    }
+
+    // Boss：远距离扔石头
+    if (z.type === 'boss' && z.alert > 0 && z.skillCd <= 0) {
+      const dp = dist(z.x, z.y, px, py);
+      if (dp > 180 && dp < 780 && hasLOS(z.x, z.y, px, py)) {
+        z.skillCd = rand(3.2, 4.2);
+        hazards.push({
+          type: 'rock', sx: z.x, sy: z.y, tx: px, ty: py,
+          t: 0, dur: 1.3, radius: 92, dmg: 46
+        });
+        z.lunge = 0.3;
+        sfx('rock');
+      }
+    }
+
+    // 挡路的掩体优先砸开
+    const nb = nearestBarricade(z.x, z.y);
+    if (nb.b && nb.d < z.r + 12 && z.attackCd <= 0) {
+      z.attackCd = 1.05;
+      z.lunge = 0.2;
+      damageBarricade(nb.b, z.dmg);
+    } else if (turretTarget) {
+      if (dist(z.x, z.y, turretTarget.x, turretTarget.y) < z.r + turretTarget.r + 7 && z.attackCd <= 0) {
+        z.attackCd = 1.05;
+        z.lunge = 0.22;
+        damageTurret(turretTarget, z.dmg);
+      }
+    } else if (dist(z.x, z.y, px, py) < z.r + player.r + 7 && z.attackCd <= 0) {
+      z.attackCd = 1.05;
+      z.lunge = 0.22;
+      hurtPlayer(z.dmg);
+    }
+  }
+
+  // 分离，避免叠成一坨；Boss 体型大，几乎不会被推动
+  for (let i = 0; i < zombies.length; i++) {
+    const a = zombies[i];
+    if (a.dead) continue;
+    for (let j = i + 1; j < zombies.length; j++) {
+      const b = zombies[j];
+      if (b.dead) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const rr = a.r + b.r;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 0.0001 && d2 < rr * rr) {
+        const d = Math.sqrt(d2);
+        const push = (rr - d) * 0.5;
+        const nx = dx / d, ny = dy / d;
+        const wa = a.type === 'ultimate' ? 10 : (a.type === 'despair' ? 8 : (a.type === 'boss' ? 6 : 1));
+        const wb = b.type === 'ultimate' ? 10 : (b.type === 'despair' ? 8 : (b.type === 'boss' ? 6 : 1));
+        a.x -= nx * push * (wb / (wa + wb)) * 2 * 0.5;
+        a.y -= ny * push * (wb / (wa + wb)) * 2 * 0.5;
+        b.x += nx * push * (wa / (wa + wb)) * 2 * 0.5;
+        b.y += ny * push * (wa / (wa + wb)) * 2 * 0.5;
+      }
+    }
+  }
+}
+
+function damageZombie(z, dmg, ang) {
+  if (z.dead) return;
+  z.hp -= dmg;
+  z.hitFlash = 0.09;
+  z.alert = 10;
+  blood(z.x, z.y, ang, 6);
+  if (hitSfxCd <= 0) { sfx('hit'); hitSfxCd = 0.055; }
+  if (z.hp <= 0) killZombie(z);
+}
+
+function killZombie(z) {
+  if (z.type === 'boss') {
+    z.coin = Math.min(300, 100 + 50 * bossKills);
+    bossKills++;
+  }
+  z.dead = true;
+  kills++;
+  score += z.score;
+  coins += z.coin;
+  floaters.push({ x: z.x, y: z.y - z.r, text: '+' + z.coin, life: 1, max: 1 });
+  cam.shake = Math.max(cam.shake, 3);
+  blood(z.x, z.y, rand(0, TAU), 22);
+  if (decals.length > 90) decals.shift();
+  decals.push({ x: z.x + rand(-6, 6), y: z.y + rand(-6, 6), r: z.r * rand(1.1, 1.6), a: rand(0.28, 0.5) });
+  sfx('death');
+
+  // 自爆丧尸：死亡即爆炸
+  if (z.type === 'bloater' && !z.exploded) {
+    z.exploded = true;
+    explodeBloater(z);
+  }
+
+  if (z.type === 'ultimate') {
+    toast('究极绝望者被击倒了 · +1000 金币');
+    cam.shake = Math.max(cam.shake, 26);
+    sfx('boss');
+    for (let i = 0; i < 60; i++) {
+      particles.push({
+        x: z.x + rand(-52, 52), y: z.y + rand(-52, 52),
+        vx: rand(-360, 360), vy: rand(-360, 360),
+        life: rand(0.4, 1.3), max: 1.3, size: rand(2, 7),
+        color: Math.random() < 0.5 ? '#c23a6a' : '#4a1f3a', drag: 2.4
+      });
+    }
+    lights.push({ x: z.x, y: z.y, r: 620, life: 0.6, max: 0.6 });
+    for (let i = 0; i < 7; i++) {
+      pickups.push({
+        x: z.x + rand(-50, 50), y: z.y + rand(-50, 50),
+        type: i === 0 ? 'medkit' : (i === 1 ? 'sniper' : (i === 2 ? 'shell' : 'pistol')),
+        phase: rand(0, TAU)
+      });
+    }
+    return;
+  }
+
+  if (z.type === 'despair') {
+    toast('绝望者被击倒了 · +' + z.coin + ' 金币');
+    cam.shake = Math.max(cam.shake, 22);
+    sfx('boss');
+    for (let i = 0; i < 46; i++) {
+      particles.push({
+        x: z.x + rand(-40, 40), y: z.y + rand(-40, 40),
+        vx: rand(-320, 320), vy: rand(-320, 320),
+        life: rand(0.4, 1.1), max: 1.1, size: rand(2, 6),
+        color: Math.random() < 0.5 ? '#b04ac0' : '#5a2a6a', drag: 2.5
+      });
+    }
+    lights.push({ x: z.x, y: z.y, r: 520, life: 0.5, max: 0.5 });
+    for (let i = 0; i < 5; i++) {
+      pickups.push({
+        x: z.x + rand(-40, 40), y: z.y + rand(-40, 40),
+        type: i === 0 ? 'medkit' : (i === 1 ? 'sniper' : (i === 2 ? 'shell' : 'pistol')),
+        phase: rand(0, TAU)
+      });
+    }
+    return;
+  }
+
+  if (z.type === 'boss') {
+    toast('投石者倒下了');
+    cam.shake = Math.max(cam.shake, 14);
+    sfx('boss');
+    for (let i = 0; i < 3; i++) {
+      pickups.push({
+        x: z.x + rand(-26, 26), y: z.y + rand(-26, 26),
+        type: i === 0 ? 'medkit' : (i === 1 ? 'sniper' : 'shell'),
+        phase: rand(0, TAU)
+      });
+    }
+    return;
+  }
+
+  const roll = Math.random();
+  if (roll < 0.17) pickups.push({ x: z.x, y: z.y, type: 'pistol', phase: rand(0, TAU) });
+  else if (roll < 0.26) pickups.push({ x: z.x, y: z.y, type: 'shell', phase: rand(0, TAU) });
+  else if (roll < 0.37 && player.owned.smg) pickups.push({ x: z.x, y: z.y, type: 'smg', phase: rand(0, TAU) });
+  else if (roll < 0.46 && player.owned.sniper) pickups.push({ x: z.x, y: z.y, type: 'sniper', phase: rand(0, TAU) });
+  else if (roll < 0.54) pickups.push({ x: z.x, y: z.y, type: 'medkit', phase: rand(0, TAU) });
+}
+
+function explodeBloater(z) {
+  const R = 112;
+  for (let i = 0; i < 34; i++) {
+    particles.push({
+      x: z.x, y: z.y, vx: rand(-260, 260), vy: rand(-260, 260),
+      life: rand(0.3, 0.9), max: 0.9, size: rand(2, 5),
+      color: Math.random() < 0.5 ? '#a8b53f' : '#6f7a2a', drag: 3
+    });
+  }
+  lights.push({ x: z.x, y: z.y, r: 300, life: 0.28, max: 0.28 });
+  cam.shake = Math.max(cam.shake, 12);
+  sfx('boom');
+  decals.push({ x: z.x, y: z.y, r: 28, a: 0.45 });
+
+  if (dist(z.x, z.y, player.x, player.y) < R + player.r) {
+    hurtPlayer(34);
+    poisonPlayer(4, 3);
+  }
+  for (const t of turrets) {
+    if (t.hp > 0 && dist(t.x, t.y, z.x, z.y) < R + t.r) damageTurret(t, 70);
+  }
+  for (const zz of zombies) {
+    if (zz.dead || zz === z) continue;
+    if (dist(zz.x, zz.y, z.x, z.y) < R) {
+      damageZombie(zz, 45, Math.atan2(zz.y - z.y, zz.x - z.x));
+    }
+  }
+}
+
+/* ============================== 子弹 / 粒子 ============================== */
+
+function updateBullets(dt) {
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.px = b.x; b.py = b.y;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.life -= dt;
+
+    let dead = b.life <= 0;
+    if (!dead) {
+      for (const o of obstacles) {
+        const hit = o.shape === 'rect'
+          ? segRect(b.px, b.py, b.x, b.y, o)
+          : segCircle(b.px, b.py, b.x, b.y, o.x, o.y, o.r);
+        if (hit) {
+          for (let k = 0; k < 3; k++) {
+            particles.push({
+              x: b.x, y: b.y, vx: rand(-90, 90), vy: rand(-90, 90),
+              life: 0.2, max: 0.2, size: rand(1, 2), color: '#b9a985'
+            });
+          }
+          dead = true;
+          break;
+        }
+      }
+    }
+    if (!dead) {
+      if (!b.hit) b.hit = new Set();
+      for (const z of zombies) {
+        if (z.dead || b.hit.has(z.id)) continue;
+        if (segCircle(b.px, b.py, b.x, b.y, z.x, z.y, z.r + 1)) {
+          b.hit.add(z.id);
+          damageZombie(z, b.dmg, Math.atan2(b.vy, b.vx));
+          if (b.pierce > 0) {
+            b.pierce--;
+            b.dmg *= 0.82;
+          } else {
+            dead = true;
+            break;
+          }
+        }
+      }
+    }
+    if (dead) bullets.splice(i, 1);
+  }
+}
+
+function acidSplash(x, y) {
+  for (let i = 0; i < 12; i++) {
+    particles.push({
+      x, y, vx: rand(-130, 130), vy: rand(-130, 130),
+      life: rand(0.2, 0.55), max: 0.55, size: rand(1.5, 3.5),
+      color: Math.random() < 0.5 ? '#b7d24f' : '#6f8a2a', drag: 4
+    });
+  }
+  lights.push({ x, y, r: 100, life: 0.1, max: 0.1 });
+}
+
+function updateHazards(dt) {
+  for (let i = hazards.length - 1; i >= 0; i--) {
+    const h = hazards[i];
+    if (h.type === 'acid') {
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      h.life -= dt;
+      let dead = h.life <= 0;
+      if (!dead && pointBlocked(h.x, h.y)) { acidSplash(h.x, h.y); dead = true; }
+      if (!dead) {
+        for (const b of barricades) {
+          if (b.hp <= 0) continue;
+          if (rectNearPoint(b, h.x, h.y, h.r)) {
+            damageBarricade(b, 30);
+            acidSplash(h.x, h.y);
+            dead = true;
+            break;
+          }
+        }
+      }
+      if (!dead && dist(h.x, h.y, player.x, player.y) < player.r + h.r) {
+        hurtPlayer(h.dmg);
+        poisonPlayer(h.crimson ? 4 : 3.5, h.crimson ? 4.5 : 3.5);
+        acidSplash(h.x, h.y);
+        dead = true;
+      }
+      if (dead) hazards.splice(i, 1);
+    } else if (h.type === 'deathray') {
+      h.t += dt;
+      if (!h.fired && h.t >= h.aim) {
+        h.fired = true;
+        const dx = Math.cos(h.ang), dy = Math.sin(h.ang);
+        const ox = player.x - h.x, oy = player.y - h.y;
+        const along = ox * dx + oy * dy;
+        const perp = Math.abs(ox * dy - oy * dx);
+        let blockedByWall = false;
+        if (along > 0) {
+          const steps = Math.ceil(Math.min(along, h.range) / 20);
+          for (let s = 1; s <= steps; s++) {
+            if (laserBlocked(h.x + dx * 20 * s, h.y + dy * 20 * s)) { blockedByWall = true; break; }
+          }
+        }
+        if (along > 0 && along < h.range && perp < player.r + 14 && !blockedByWall) hurtPlayer(h.dmg);
+        for (const t of turrets) {
+          if (t.hp <= 0) continue;
+          const tox = t.x - h.x, toy = t.y - h.y;
+          const ta = tox * dx + toy * dy;
+          const tp = Math.abs(tox * dy - toy * dx);
+          if (ta > 0 && ta < h.range && tp < t.r + 12) damageTurret(t, 90);
+        }
+        cam.shake = Math.max(cam.shake, 9);
+        lights.push({
+          x: h.x + dx * 220, y: h.y + dy * 220,
+          r: 420, life: 0.22, max: 0.22
+        });
+        sfx('beam');
+      }
+      if (h.t >= h.aim + h.fire) hazards.splice(i, 1);
+    } else if (h.type === 'binding') {
+      h.t += dt;
+      h.spin += dt * 1.3;
+      if (h.t >= h.dur) hazards.splice(i, 1);
+    } else {
+      h.t += dt;
+      if (h.t >= h.dur) {
+        for (let k = 0; k < 30; k++) {
+          particles.push({
+            x: h.tx + rand(-18, 18), y: h.ty + rand(-18, 18),
+            vx: rand(-260, 260), vy: rand(-260, 260),
+            life: rand(0.25, 0.75), max: 0.75, size: rand(2, 5),
+            color: Math.random() < 0.5 ? '#8a7a63' : '#5b5347', drag: 3.5
+          });
+        }
+        lights.push({ x: h.tx, y: h.ty, r: 300, life: 0.25, max: 0.25 });
+        cam.shake = Math.max(cam.shake, 13);
+        sfx('boom');
+        if (dist(h.tx, h.ty, player.x, player.y) < h.radius) hurtPlayer(h.dmg);
+        for (const t of turrets) {
+          if (t.hp > 0 && dist(t.x, t.y, h.tx, h.ty) < h.radius + t.r) damageTurret(t, 70);
+        }
+        for (const z of zombies) {
+          if (!z.dead && dist(z.x, z.y, h.tx, h.ty) < h.radius * 0.8) damageZombie(z, 40, 0);
+        }
+        hazards.splice(i, 1);
+      }
+    }
+  }
+}
+
+function updateBeams(dt) {
+  for (let i = beams.length - 1; i >= 0; i--) {
+    const b = beams[i];
+    b.life -= dt;
+    if (b.life <= 0) { beams.splice(i, 1); continue; }
+    b.tick -= dt;
+    if (b.tick <= 0) {
+      b.tick += WEAPONS.laser.tick;
+      applyBeamDamage(b);
+    }
+  }
+}
+
+function blood(x, y, ang, n) {
+  for (let i = 0; i < n; i++) {
+    const a = ang + rand(-0.9, 0.9);
+    const sp = rand(30, 260);
+    particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: rand(0.25, 0.7), max: 0.7, size: rand(1.5, 4.2),
+      color: Math.random() < 0.35 ? '#7d1a18' : '#a52622', drag: 4
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    const dg = 1 - (p.drag || 3) * dt;
+    p.vx *= dg; p.vy *= dg;
+  }
+  if (particles.length > 700) particles.splice(0, particles.length - 700);
+}
+
+function updatePickups(dt) {
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i];
+    p.phase += dt * 3;
+    if (dist(p.x, p.y, player.x, player.y) > 30) continue;
+
+    let taken = false;
+    if (p.type === 'medkit') {
+      if (player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + 40);
+        taken = true;
+      }
+    } else if (p.type === 'weapon_smg' || p.type === 'weapon_sniper') {
+      const key = p.type === 'weapon_smg' ? 'smg' : 'sniper';
+      if (!player.owned[key]) {
+        const def = WEAPONS[key];
+        player.owned[key] = true;
+        player.weapons[key].mag = def.magSize;
+        player.weapons[key].reserve += def.ammoAmount * 2;
+        player.weapon = key;
+        player.reloadT = 0;
+        player.fireCd = Math.max(player.fireCd, 0.25);
+        toast('拾取 ' + def.name + ' · 按 ' + def.slot + ' 切换');
+        taken = true;
+      }
+    } else if (p.type === 'pistol') {
+      const st = player.weapons.pistol;
+      if (st.reserve < 150) { st.reserve = Math.min(150, st.reserve + 18); taken = true; }
+    } else if (p.type === 'shell') {
+      const st = player.weapons.shotgun;
+      if (st.reserve < 60) { st.reserve = Math.min(60, st.reserve + 8); taken = true; }
+    } else if (p.type === 'smg') {
+      const st = player.weapons.smg;
+      if (st.reserve < 180) { st.reserve = Math.min(180, st.reserve + 30); taken = true; }
+    } else if (p.type === 'sniper') {
+      const st = player.weapons.sniper;
+      if (st.reserve < 30) { st.reserve = Math.min(30, st.reserve + 5); taken = true; }
+    }
+    if (taken) {
+      pickups.splice(i, 1);
+      sfx('pickup');
+      score += 10;
+    }
+  }
+}
+
+function updateLights(dt) {
+  for (let i = lights.length - 1; i >= 0; i--) {
+    lights[i].life -= dt;
+    if (lights[i].life <= 0) lights.splice(i, 1);
+  }
+}
+
+function updateSpawning(dt) {
+  spawnTimer -= dt;
+  const cap = Math.min(70, 20 + Math.floor(elapsed * 0.75));
+  const interval = Math.max(0.34, 2.5 - elapsed * 0.016);
+
+  if (spawnTimer <= 0 && zombies.length < cap) {
+    spawnTimer = interval;
+    spawnZombie();
+    if (elapsed > 55 && Math.random() < 0.28) spawnZombie();
+  }
+
+  const w = 1 + Math.floor(elapsed / 30);
+  if (w !== wave) {
+    wave = w;
+    bannerText = '第 ' + wave + ' 波';
+    bannerT = 2.4;
+    sfx('wave');
+    cam.shake = Math.max(cam.shake, 5);
+    const burst = Math.min(8, 2 + wave);
+    for (let i = 0; i < burst && zombies.length < cap; i++) spawnZombie();
+    if (wave >= nextBossWave) {
+      spawnZombie(820, 980, 'boss');
+      toast('投石者出现了');
+      sfx('boss');
+      cam.shake = Math.max(cam.shake, 10);
+      nextBossWave = wave + bossGap;
+      bossGap = Math.max(1, bossGap - 1);
+    }
+
+    // 绝望者：第 15 波首次出现，之后每 5 波一次；前 3 波给出预警
+    if (wave >= 12 && wave <= 14) {
+      bannerText = '警告：绝望者将在第 15 波降临';
+      bannerT = 3.4;
+      toast('警告：绝望者将在第 15 波降临');
+      sfx('charge');
+    }
+    // 绝望者在究极绝望者出现后出现得更频繁：15、20 波，之后每 3 波
+    if (wave === 15 || wave === 20 || (wave >= 30 && (wave - 30) % 3 === 0)) {
+      spawnZombie(900, 1050, 'despair');
+      bannerText = '绝望者降临';
+      bannerT = 3.6;
+      toast('最终 boss 出现：绝望者');
+      sfx('boss');
+      cam.shake = Math.max(cam.shake, 16);
+    }
+
+    // 究极绝望者：第 25 波首次出现（替换当波绝望者），之后每 5 波一次
+    if (wave >= 25 && (wave - 25) % 5 === 0) {
+      spawnZombie(900, 1100, 'ultimate');
+      bannerText = '究极绝望者降临';
+      bannerT = 3.8;
+      toast('究极绝望者降临');
+      sfx('boss');
+      cam.shake = Math.max(cam.shake, 20);
+    }
+
+    // 究极绝望者的三波预警
+    const nextUlt = wave < 25 ? 25 : 25 + (Math.floor((wave - 25) / 5) + 1) * 5;
+    if (wave >= nextUlt - 3 && wave < nextUlt) {
+      bannerText = '警告：究极绝望者将在第 ' + nextUlt + ' 波降临';
+      bannerT = 3.6;
+      toast('警告：究极绝望者将在第 ' + nextUlt + ' 波降临');
+      sfx('charge');
+    }
+  }
+}
+
+/* ============================== 更新主循环 ============================== */
+
+function update(dt) {
+  elapsed += dt;
+  hurtFlash = Math.max(0, hurtFlash - dt);
+  hitSfxCd = Math.max(0, hitSfxCd - dt);
+  toastT = Math.max(0, toastT - dt);
+  bannerT = Math.max(0, bannerT - dt);
+  mutedHint = Math.max(0, mutedHint - dt);
+  cam.shake = Math.max(0, cam.shake - dt * 42);
+
+  updatePlayer(dt);
+  updateAlly(dt);
+  updateZombies(dt);
+  updateTurrets(dt);
+  updateBarricades(dt);
+  updateBullets(dt);
+  updateHazards(dt);
+  updateBeams(dt);
+  updateParticles(dt);
+  updatePickups(dt);
+  updateLights(dt);
+  updateFloaters(dt);
+  updateSpawning(dt);
+
+  const tx = clamp(player.x - W / 2, 0, Math.max(0, WORLD_W - W));
+  const ty = clamp(player.y - H / 2, 0, Math.max(0, WORLD_H - H));
+  const ck = Math.min(1, dt * 9);
+  cam.x += (tx - cam.x) * ck;
+  cam.y += (ty - cam.y) * ck;
+}
+
+/* ============================== 绘制 ============================== */
+
+function inView(x, y, pad) {
+  return x > view.x - pad && x < view.x + W + pad && y > view.y - pad && y < view.y + H + pad;
+}
+
+function drawGround() {
+  const T = 120;
+  const x0 = Math.floor(view.x / T) * T - T;
+  const y0 = Math.floor(view.y / T) * T - T;
+  for (let x = x0; x < view.x + W + T; x += T) {
+    for (let y = y0; y < view.y + H + T; y += T) {
+      const h = hash2(x, y);
+      ctx.fillStyle = h < 0.34 ? '#141a15' : (h < 0.67 ? '#121813' : '#161e17');
+      ctx.fillRect(x, y, T, T);
+      if (h > 0.94) {
+        ctx.fillStyle = 'rgba(200,220,190,0.015)';
+        ctx.fillRect(x, y, T, T);
+      }
+    }
+  }
+
+  for (const rd of ROADS) {
+    if (!(rd.x + rd.w > view.x - 50 && rd.x < view.x + W + 50 && rd.y + rd.h > view.y - 50 && rd.y < view.y + H + 50)) continue;
+    ctx.fillStyle = '#1b1e1f';
+    ctx.fillRect(rd.x, rd.y, rd.w, rd.h);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    if (rd.w > rd.h) {
+      ctx.fillRect(rd.x, rd.y, rd.w, 6);
+      ctx.fillRect(rd.x, rd.y + rd.h - 6, rd.w, 6);
+      ctx.fillStyle = 'rgba(190,170,110,0.13)';
+      for (let x = rd.x; x < rd.x + rd.w; x += 110) ctx.fillRect(x, rd.y + rd.h / 2 - 2, 54, 4);
+    } else {
+      ctx.fillRect(rd.x, rd.y, 6, rd.h);
+      ctx.fillRect(rd.x + rd.w - 6, rd.y, 6, rd.h);
+      ctx.fillStyle = 'rgba(190,170,110,0.13)';
+      for (let y = rd.y; y < rd.y + rd.h; y += 110) ctx.fillRect(rd.x + rd.w / 2 - 2, y, 4, 54);
+    }
+  }
+
+  for (const d of decor) {
+    if (!inView(d.x, d.y, 20)) continue;
+    if (d.kind === 'grass') {
+      ctx.strokeStyle = 'rgba(120,150,110,' + d.a.toFixed(2) + ')';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x + Math.cos(d.rot) * d.r * 2, d.y - d.r * 2.6);
+      ctx.stroke();
+    } else if (d.kind === 'stone') {
+      ctx.fillStyle = 'rgba(120,126,116,' + d.a.toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r * 0.7, 0, TAU);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(80,20,18,' + (d.a * 0.5).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y, d.r * 2.4, d.r * 1.6, d.rot, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // 可以进去的屋子：地面
+  for (const r of rooms) {
+    if (!inView(r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h))) continue;
+    ctx.fillStyle = '#1a1f1d';
+    ctx.fillRect(r.x + 10, r.y + 10, r.w - 20, r.h - 20);
+    ctx.fillStyle = 'rgba(255,255,255,0.02)';
+    ctx.fillRect(r.x + 16, r.y + 16, r.w - 32, r.h - 32);
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+    ctx.lineWidth = 1;
+    for (let x = r.x + 16 + 56; x < r.x + r.w - 16; x += 56) {
+      ctx.beginPath();
+      ctx.moveTo(x, r.y + 16);
+      ctx.lineTo(x, r.y + r.h - 16);
+      ctx.stroke();
+    }
+    for (let y = r.y + 16 + 56; y < r.y + r.h - 16; y += 56) {
+      ctx.beginPath();
+      ctx.moveTo(r.x + 16, y);
+      ctx.lineTo(r.x + r.w - 16, y);
+      ctx.stroke();
+    }
+    // 门口的地垫，暗示这里能进
+    ctx.fillStyle = 'rgba(150,120,80,0.12)';
+    ctx.fillRect(r.doorX - 26, r.doorY - 7, 52, 14);
+  }
+}
+
+function drawDecals() {
+  for (const d of decals) {
+    if (!inView(d.x, d.y, 60)) continue;
+    ctx.fillStyle = 'rgba(70,12,12,' + d.a.toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.ellipse(d.x, d.y, d.r * 1.5, d.r * 1.1, 0, 0, TAU);
+    ctx.fill();
+  }
+}
+
+function drawObstacles() {
+  // 建筑
+  for (const o of obstacles) {
+    if (o.kind !== 'building' || !inView(o.x + o.w / 2, o.y + o.h / 2, Math.max(o.w, o.h))) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(o.x + 9, o.y + 11, o.w, o.h);
+    ctx.fillStyle = '#1e2427';
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#242c2f';
+    ctx.fillRect(o.x + 10, o.y + 10, o.w - 20, o.h - 20);
+    ctx.strokeStyle = 'rgba(120,140,130,0.16)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(o.x + 11, o.y + 11, o.w - 22, o.h - 22);
+    for (const d of o.details) {
+      ctx.fillStyle = '#1a2022';
+      ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.strokeStyle = 'rgba(150,170,160,0.12)';
+      ctx.strokeRect(d.x + 0.5, d.y + 0.5, d.w - 1, d.h - 1);
+    }
+  }
+  // 车
+  for (const o of obstacles) {
+    if (o.kind !== 'car' || !inView(o.x + o.w / 2, o.y + o.h / 2, 120)) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(o.x + 5, o.y + 7, o.w, o.h);
+    ctx.fillStyle = o.color;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    const horiz = o.w > o.h;
+    ctx.fillStyle = 'rgba(10,14,16,0.65)';
+    if (horiz) {
+      ctx.fillRect(o.x + o.w * 0.2, o.y + 7, o.w * 0.28, o.h - 14);
+      ctx.fillRect(o.x + o.w * 0.58, o.y + 7, o.w * 0.18, o.h - 14);
+    } else {
+      ctx.fillRect(o.x + 7, o.y + o.h * 0.2, o.w - 14, o.h * 0.28);
+      ctx.fillRect(o.x + 7, o.y + o.h * 0.58, o.w - 14, o.h * 0.18);
+    }
+    ctx.fillStyle = '#0c0f10';
+    if (horiz) {
+      ctx.fillRect(o.x + 4, o.y - 2, 18, 5);
+      ctx.fillRect(o.x + o.w - 22, o.y - 2, 18, 5);
+      ctx.fillRect(o.x + 4, o.y + o.h - 3, 18, 5);
+      ctx.fillRect(o.x + o.w - 22, o.y + o.h - 3, 18, 5);
+    } else {
+      ctx.fillRect(o.x - 2, o.y + 4, 5, 18);
+      ctx.fillRect(o.x - 2, o.y + o.h - 22, 5, 18);
+      ctx.fillRect(o.x + o.w - 3, o.y + 4, 5, 18);
+      ctx.fillRect(o.x + o.w - 3, o.y + o.h - 22, 5, 18);
+    }
+  }
+  // 箱子
+  for (const o of obstacles) {
+    if (o.kind !== 'crate' || !inView(o.x + o.w / 2, o.y + o.h / 2, 80)) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillRect(o.x + 4, o.y + 5, o.w, o.h);
+    ctx.fillStyle = '#4a3a27';
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.strokeStyle = '#5f4b32';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(o.x + 3, o.y + 3); ctx.lineTo(o.x + o.w - 3, o.y + o.h - 3);
+    ctx.moveTo(o.x + o.w - 3, o.y + 3); ctx.lineTo(o.x + 3, o.y + o.h - 3);
+    ctx.stroke();
+  }
+  // 树
+  for (const o of obstacles) {
+    if (o.kind !== 'tree' || !inView(o.x, o.y, o.r + 80)) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(o.x + 6, o.y + 8, o.r * 1.1, o.r * 0.9, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#1d2a1d';
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, o.r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#243524';
+    ctx.beginPath();
+    ctx.arc(o.x - o.r * 0.22, o.y - o.r * 0.24, o.r * 0.72, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(10,16,10,0.55)';
+    ctx.beginPath();
+    ctx.arc(o.x + o.r * 0.3, o.y + o.r * 0.25, o.r * 0.45, 0, TAU);
+    ctx.fill();
+  }
+  // 墙体
+  for (const o of obstacles) {
+    if (o.kind !== 'wall' || !inView(o.x + o.w / 2, o.y + o.h / 2, 80)) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(o.x + 4, o.y + 6, o.w, o.h);
+    ctx.fillStyle = '#2b3236';
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#39434a';
+    ctx.fillRect(o.x + 2, o.y + 2, Math.max(0, o.w - 4), Math.max(0, o.h - 4));
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    if (o.w > o.h) ctx.fillRect(o.x, o.y + o.h - 3, o.w, 3);
+    else ctx.fillRect(o.x + o.w - 3, o.y, 3, o.h);
+  }
+  // 室内家具
+  for (const o of obstacles) {
+    if (o.kind !== 'furniture' || !inView(o.x + o.w / 2, o.y + o.h / 2, 70)) continue;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(o.x + 3, o.y + 4, o.w, o.h);
+    ctx.fillStyle = o.tone;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(o.x + 2, o.y + 2, o.w - 4, 3);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1);
+  }
+}
+
+function drawPickups() {
+  for (const p of pickups) {
+    if (!inView(p.x, p.y, 70)) continue;
+    const bob = Math.sin(p.phase) * 2.2;
+    const y = p.y + bob;
+    const isWeapon = p.type === 'weapon_smg' || p.type === 'weapon_sniper';
+    let col, glow, rad = 34;
+
+    if (p.type === 'medkit') { col = '#e8e4d8'; glow = 'rgba(230,240,235,0.18)'; }
+    else if (p.type === 'shell') { col = '#d9a23c'; glow = 'rgba(220,160,60,0.18)'; }
+    else if (p.type === 'smg') { col = '#8fb0b4'; glow = 'rgba(130,200,205,0.16)'; }
+    else if (p.type === 'sniper') { col = '#c8b06a'; glow = 'rgba(220,200,120,0.16)'; }
+    else if (p.type === 'weapon_smg') { col = '#a9ccd0'; glow = 'rgba(120,210,215,0.22)'; rad = 54; }
+    else if (p.type === 'weapon_sniper') { col = '#e2d49c'; glow = 'rgba(230,210,140,0.22)'; rad = 54; }
+    else { col = '#cfd07a'; glow = 'rgba(200,200,90,0.16)'; }
+
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 10, isWeapon ? 20 : 12, 5, 0, 0, TAU);
+    ctx.fill();
+
+    const g = ctx.createRadialGradient(p.x, y, 1, p.x, y, rad);
+    g.addColorStop(0, glow);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p.x, y, rad, 0, TAU);
+    ctx.fill();
+
+    if (isWeapon) {
+      const sniper = p.type === 'weapon_sniper';
+      ctx.fillStyle = col;
+      ctx.fillRect(p.x - 24, y - 3, 40, 6);
+      ctx.fillRect(p.x - 26, y - 1, 6, 9);      // 枪托
+      ctx.fillRect(p.x + 14, y - 2, 10, 3.4);    // 枪管
+      ctx.fillRect(p.x - 4, y + 2, 5, 8);        // 弹匣
+      if (sniper) {
+        ctx.fillStyle = '#8d814f';
+        ctx.fillRect(p.x - 6, y - 8, 14, 4);     // 瞄准镜
+        ctx.fillStyle = col;
+        ctx.fillRect(p.x + 22, y - 2.4, 6, 2.2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(p.x - 24, y + 2, 40, 1.4);
+      ctx.textAlign = 'center';
+      ctx.font = '700 10px "Segoe UI", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = col;
+      ctx.fillText(sniper ? '狙击枪' : '冲锋枪', p.x, y - 16);
+      ctx.textAlign = 'left';
+      continue;
+    }
+
+    ctx.fillStyle = col;
+    ctx.fillRect(p.x - 8, y - 7, 16, 14);
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(p.x - 8, y - 7, 16, 14);
+
+    if (p.type === 'medkit') {
+      ctx.fillStyle = '#b3272c';
+      ctx.fillRect(p.x - 1.8, y - 4.4, 3.6, 9.4);
+      ctx.fillRect(p.x - 4.8, y - 1.4, 9.6, 3.6);
+    } else if (p.type === 'shell') {
+      ctx.fillStyle = '#7a4a1c';
+      ctx.fillRect(p.x - 6, y - 1.5, 12, 5);
+      ctx.fillStyle = '#e0b45a';
+      ctx.fillRect(p.x - 6, y - 5, 12, 3.4);
+    } else if (p.type === 'smg') {
+      ctx.fillStyle = '#2c4245';
+      ctx.fillRect(p.x - 2, y - 4.4, 4, 9);
+      ctx.fillStyle = '#a8c6c8';
+      ctx.fillRect(p.x - 6, y - 4.4, 3, 2.6);
+      ctx.fillRect(p.x + 3, y - 4.4, 3, 2.6);
+    } else if (p.type === 'sniper') {
+      ctx.fillStyle = '#6b5c2c';
+      ctx.fillRect(p.x - 6, y - 4.2, 12, 2.4);
+      ctx.fillRect(p.x - 6, y + 0.4, 12, 2.4);
+      ctx.fillStyle = '#e6d49a';
+      ctx.fillRect(p.x - 6, y - 5.4, 2.4, 4);
+      ctx.fillRect(p.x - 6, y - 0.8, 2.4, 4);
+    } else {
+      ctx.fillStyle = '#5a5a24';
+      ctx.fillRect(p.x - 6, y - 4.6, 12, 3);
+    }
+  }
+}
+
+function drawBarricades() {
+  for (const b of barricades) {
+    if (b.hp <= 0) continue;
+    if (!inView(b.x + b.w / 2, b.y + b.h / 2, 90)) continue;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(b.x + 4, b.y + 6, b.w, b.h);
+    ctx.fillStyle = '#57482f';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+
+    const horiz = b.w > b.h;
+    const len = horiz ? b.w : b.h;
+    const n = Math.max(3, Math.round(len / 24));
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const cx = horiz ? b.x + b.w * t : b.x + b.w / 2;
+      const cy = horiz ? b.y + b.h / 2 : b.y + b.h * t;
+      ctx.fillStyle = i % 2 ? '#6d5b40' : '#63523a';
+      ctx.beginPath();
+      ctx.ellipse(
+        cx, cy,
+        horiz ? (b.w / n) * 0.44 : b.w * 0.4,
+        horiz ? b.h * 0.4 : (b.h / n) * 0.44,
+        0, 0, TAU
+      );
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(30,24,16,0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    if (b.hitFlash > 0) {
+      ctx.fillStyle = 'rgba(255,240,210,' + (0.45 * (b.hitFlash / 0.12)).toFixed(2) + ')';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+
+    if (b.hp < b.maxHp) {
+      const w = Math.min(b.w, 52);
+      const bx = b.x + b.w / 2 - w / 2;
+      const by = b.y - 11;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(bx, by, w, 4);
+      ctx.fillStyle = '#b8a05a';
+      ctx.fillRect(bx, by, w * clamp(b.hp / b.maxHp, 0, 1), 4);
+    }
+  }
+}
+
+function drawZombies() {
+  for (const z of zombies) {
+    if (z.dead || !inView(z.x, z.y, 70)) continue;
+    const wob = Math.sin(elapsed * 3.4 + z.bob) * 1.5;
+
+    if (z.type === 'boss' || z.type === 'despair' || z.type === 'ultimate') {
+      const isU = z.type === 'ultimate';
+      const isD = z.type === 'despair';
+      const rad = z.r * (isU ? 2.9 : (isD ? 2.6 : 2.2));
+      const bg = ctx.createRadialGradient(z.x, z.y, z.r * 0.4, z.x, z.y, rad);
+      bg.addColorStop(0, isU ? 'rgba(210,40,90,0.26)' : (isD ? 'rgba(160,60,175,0.22)' : 'rgba(165,60,55,0.16)'));
+      bg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, rad, 0, TAU);
+      ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(z.x, z.y);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(2, 4, z.r * 1.05, z.r * 0.82, 0, 0, TAU);
+    ctx.fill();
+
+    ctx.rotate(z.ang);
+    const bodyCol = z.hitFlash > 0 ? '#cdd6c6' : z.color;
+
+    // 手臂
+    ctx.fillStyle = z.hitFlash > 0 ? '#cdd6c6' : '#333d2e';
+    ctx.beginPath();
+    ctx.ellipse(z.r * 0.85, -z.r * 0.62 + wob * 0.4, z.r * 0.62, z.r * 0.24, 0.3, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(z.r * 0.8, z.r * 0.66 - wob * 0.4, z.r * 0.62, z.r * 0.24, -0.3, 0, TAU);
+    ctx.fill();
+
+    // 身体
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, z.r, z.r * 0.88, 0, 0, TAU);
+    ctx.fill();
+    if (z.type === 'boss') {
+      ctx.strokeStyle = 'rgba(200,120,95,0.4)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, z.r, z.r * 0.88, 0, 0, TAU);
+      ctx.stroke();
+    }
+
+    // 破衣服
+    ctx.fillStyle = 'rgba(20,26,18,0.5)';
+    ctx.beginPath();
+    ctx.arc(z.r * 0.1, 0, z.r * 0.5, 0, TAU);
+    ctx.fill();
+
+    // 头
+    ctx.fillStyle = z.hitFlash > 0 ? '#e6ede0' : (z.type === 'brute' ? '#6b6a52' : '#7a7f62');
+    ctx.beginPath();
+    ctx.arc(z.r * 0.52, 0, z.r * 0.46, 0, TAU);
+    ctx.fill();
+    // 脸
+    ctx.fillStyle = 'rgba(30,20,20,0.55)';
+    ctx.beginPath();
+    ctx.arc(z.r * 0.72, 0, z.r * 0.22, 0, TAU);
+    ctx.fill();
+
+    // 特殊丧尸的特征
+    if (z.type === 'spitter' || z.type === 'crimson') {
+      const crimson = z.type === 'crimson';
+      ctx.fillStyle = crimson ? 'rgba(220,70,65,0.9)' : 'rgba(160,200,60,0.85)';
+      ctx.beginPath();
+      ctx.arc(-z.r * 0.25, -z.r * 0.35, z.r * 0.42, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = crimson ? 'rgba(255,150,120,0.55)' : 'rgba(225,255,120,0.5)';
+      ctx.beginPath();
+      ctx.arc(-z.r * 0.35, -z.r * 0.45, z.r * 0.16, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = crimson ? 'rgba(255,90,80,0.85)' : 'rgba(190,230,80,0.8)';
+      ctx.beginPath();
+      ctx.arc(z.r * 0.86, 0, z.r * 0.14, 0, TAU);
+      ctx.fill();
+    } else if (z.type === 'bloater') {
+      const puff = 1 + Math.sin(elapsed * 6 + z.phase) * 0.06;
+      ctx.fillStyle = 'rgba(125,135,50,0.6)';
+      ctx.beginPath();
+      ctx.arc(-z.r * 0.1, 0, z.r * 0.85 * puff, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(185,195,75,0.45)';
+      ctx.beginPath();
+      ctx.arc(z.r * 0.15, -z.r * 0.28, z.r * 0.3, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(35,35,18,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-z.r * 0.5, -z.r * 0.2);
+      ctx.lineTo(z.r * 0.5, -z.r * 0.2);
+      ctx.stroke();
+    } else if (z.type === 'boss') {
+      ctx.fillStyle = '#5a3a38';
+      ctx.beginPath();
+      ctx.ellipse(0, -z.r * 0.76, z.r * 0.48, z.r * 0.3, 0, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, z.r * 0.76, z.r * 0.48, z.r * 0.3, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#6d6252';
+      ctx.beginPath();
+      ctx.arc(z.r * 0.95, -z.r * 0.62, z.r * 0.28, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(z.r * 0.95, z.r * 0.62, z.r * 0.28, 0, TAU);
+      ctx.fill();
+    } else if (z.type === 'despair' || z.type === 'ultimate') {
+      const isU = z.type === 'ultimate';
+      // 尖冠
+      ctx.fillStyle = isU ? '#b02a5a' : '#8a4a9a';
+      for (let i = -2; i <= 2; i++) {
+        const a = i * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a - 0.1) * z.r * 0.9, Math.sin(a - 0.1) * z.r * 0.9);
+        ctx.lineTo(Math.cos(a) * z.r * 1.32, Math.sin(a) * z.r * 1.32);
+        ctx.lineTo(Math.cos(a + 0.1) * z.r * 0.9, Math.sin(a + 0.1) * z.r * 0.9);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = isU ? 'rgba(255,90,140,0.6)' : 'rgba(205,115,225,0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, z.r * 1.06, 0, TAU);
+      ctx.stroke();
+    }
+
+    // 血
+    if (z.hp < z.maxHp * 0.55) {
+      ctx.fillStyle = 'rgba(120,20,18,0.55)';
+      ctx.beginPath();
+      ctx.arc(-z.r * 0.2, -z.r * 0.3, z.r * 0.32, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 血条
+    if (z.hp < z.maxHp) {
+      const w = z.r * 2.1;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(z.x - w / 2, z.y - z.r - 13, w, 3.5);
+      ctx.fillStyle = z.type === 'brute' ? '#b0542c'
+        : (z.type === 'ultimate' ? '#e04a7a'
+        : (z.type === 'despair' ? '#c04a9a'
+        : (z.type === 'boss' ? '#c23a3a'
+        : (z.type === 'spitter' ? '#8fae3a'
+        : (z.type === 'crimson' ? '#d04a3a'
+        : (z.type === 'bloater' ? '#a9a13a'
+        : (z.type === 'minion' ? '#9a7ac0' : '#8f2b2b')))))));
+      ctx.fillRect(z.x - w / 2, z.y - z.r - 13, w * clamp(z.hp / z.maxHp, 0, 1), 3.5);
+    }
+  }
+}
+
+function drawTurrets() {
+  for (const t of turrets) {
+    if (!inView(t.x, t.y, 80)) continue;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(t.x + 3, t.y + 5, 19, 15, 0, 0, TAU);
+    ctx.fill();
+
+    // 三脚架
+    ctx.strokeStyle = '#2c363b';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * TAU + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(t.x, t.y);
+      ctx.lineTo(t.x + Math.cos(a) * 17, t.y + Math.sin(a) * 17);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#242d31';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 13, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#4b5c64';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.rotate(t.angle);
+    ctx.fillStyle = t.hitFlash > 0 ? '#d8e8f0' : '#3f5058';
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = '#1b2226';
+    ctx.fillRect(6, -3, 19, 6);
+    ctx.fillStyle = '#7fa3b3';
+    ctx.fillRect(6, -3, 4, 6);
+    ctx.fillStyle = t.target ? '#ff6250' : '#5f9ea8';
+    ctx.beginPath();
+    ctx.arc(-3, -6, 2.1, 0, TAU);
+    ctx.fill();
+    if (t.flash > 0) {
+      const f = t.flash / 0.05;
+      ctx.fillStyle = 'rgba(190,225,255,' + (0.85 * f).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.moveTo(26, 0);
+      ctx.lineTo(20, -5 * f);
+      ctx.lineTo(20, 5 * f);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (t.hp < t.maxHp) {
+      const w = 34;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(t.x - w / 2, t.y - 27, w, 4);
+      ctx.fillStyle = '#5fa8c8';
+      ctx.fillRect(t.x - w / 2, t.y - 27, w * clamp(t.hp / t.maxHp, 0, 1), 4);
+    }
+  }
+}
+
+function drawFloaters() {
+  ctx.textAlign = 'center';
+  ctx.font = '800 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+  for (const f of floaters) {
+    const a = clamp(f.life / f.max, 0, 1);
+    ctx.fillStyle = 'rgba(232,200,106,' + a.toFixed(2) + ')';
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.textAlign = 'left';
+}
+
+function drawAlly() {
+  if (!ally) return;
+  const x = ally.x;
+  const y = ally.y + Math.sin(ally.bob) * 2.5;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 18, 15, 6, 0, 0, TAU);
+  ctx.fill();
+
+  if (ally.affection > 67) {
+    ctx.strokeStyle = 'rgba(90,170,255,' + (0.35 + 0.2 * Math.sin(elapsed * 4)).toFixed(2) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 24, 0, TAU);
+    ctx.stroke();
+  }
+
+  if (allyImg && allyImg.complete && allyImg.naturalWidth > 0) {
+    const cx = x, cy = y - 2, R = 22;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, TAU);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = '#16283a';
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+    ctx.drawImage(allyImg, cx - 25, cy - 26, 50, 46);
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(110,165,225,0.7)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, TAU);
+    ctx.stroke();
+  } else {
+    // 图片未加载时的兜底
+    ctx.fillStyle = '#3d7fe3';
+    ctx.beginPath();
+    ctx.arc(x, y, 14, 0, TAU);
+    ctx.fill();
+  }
+
+  if (ally.affection < 10) {
+    ctx.fillStyle = 'rgba(230,90,90,0.9)';
+    ctx.font = '700 9px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('饿', x, y - 30);
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawPlayer() {
+  const p = player;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(2, 5, 15, 11, 0, 0, TAU);
+  ctx.fill();
+
+  ctx.rotate(p.angle);
+
+  // 枪
+  const gunLen = p.weapon === 'shotgun' ? 30 : (p.weapon === 'sniper' ? 36 : (p.weapon === 'smg' ? 25 : (p.weapon === 'laser' ? 32 : 22)));
+  ctx.fillStyle = '#15191b';
+  ctx.fillRect(7, -3.6, gunLen, 5.4);
+  ctx.fillStyle = '#2a3134';
+  ctx.fillRect(7, -3.6, gunLen * 0.42, 2);
+
+  // 手臂
+  ctx.fillStyle = '#33414b';
+  ctx.beginPath();
+  ctx.arc(9, -7, 4.6, 0, TAU);
+  ctx.arc(12, 6, 4.6, 0, TAU);
+  ctx.fill();
+
+  // 身体
+  ctx.fillStyle = '#2f3c46';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 13.5, 11.5, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#3b4a56';
+  ctx.beginPath();
+  ctx.ellipse(-1.5, 0, 9, 8.5, 0, 0, TAU);
+  ctx.fill();
+  // 背包
+  ctx.fillStyle = '#242c31';
+  ctx.beginPath();
+  ctx.ellipse(-8, 0, 5.5, 7, 0, 0, TAU);
+  ctx.fill();
+
+  // 头
+  ctx.fillStyle = '#c9a884';
+  ctx.beginPath();
+  ctx.arc(1.5, 0, 6.4, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#2a2420';
+  ctx.beginPath();
+  ctx.arc(-0.5, 0, 6.2, Math.PI * 0.55, Math.PI * 1.45);
+  ctx.fill();
+
+  // 枪口火焰
+  if (p.muzzle > 0) {
+    const fl = p.muzzle / 0.06;
+    ctx.fillStyle = 'rgba(255,210,130,' + (0.9 * fl).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.moveTo(gunLen + 8, 0);
+    ctx.lineTo(gunLen + 2, -6 * fl);
+    ctx.lineTo(gunLen + 2, 6 * fl);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,230,' + fl.toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(gunLen + 3, 0, 3.4 * fl, 0, TAU);
+    ctx.fill();
+  }
+
+  // 近战挥砍
+  if (p.swing > 0) {
+    ctx.strokeStyle = 'rgba(220,230,220,' + (p.swing * 0.5).toFixed(2) + ')';
+    ctx.lineWidth = 2 + p.swing * 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 48, -0.85, 0.85);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // 换弹进度
+  if (p.reloadT > 0) {
+    const frac = 1 - p.reloadT / p.reloadTotal;
+    const w = 40;
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(p.x - w / 2, p.y - 34, w, 4);
+    ctx.fillStyle = '#c9b06a';
+    ctx.fillRect(p.x - w / 2, p.y - 34, w * frac, 4);
+  }
+}
+
+function drawBullets() {
+  ctx.lineCap = 'round';
+  for (const b of bullets) {
+    const sp = Math.hypot(b.vx, b.vy) || 1;
+    const trace = b.tracer || 16;
+    const tx = b.x - b.vx / sp * trace;
+    const ty = b.y - b.vy / sp * trace;
+    if (b.width > 2.4) {
+      ctx.strokeStyle = 'rgba(234,228,207,0.16)';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = b.color;
+    ctx.lineWidth = b.width || 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+}
+
+function drawBeams() {
+  ctx.lineCap = 'round';
+  for (const b of beams) {
+    // 光束大部分时间保持全亮，最后 0.55 秒淡出
+    const a = clamp(b.life / 0.55, 0, 1);
+    const pulse = 0.9 + 0.1 * Math.sin(elapsed * 34);
+    const c1 = b.ally ? '70,125,255' : '255,180,55';
+    const c2 = b.ally ? '125,195,255' : '255,220,120';
+    ctx.strokeStyle = 'rgba(' + c1 + ',' + (0.18 * a * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 16 * a + 2;
+    ctx.beginPath();
+    ctx.moveTo(b.x1, b.y1);
+    ctx.lineTo(b.x2, b.y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(' + c2 + ',' + (0.55 * a * pulse).toFixed(2) + ')';
+    ctx.lineWidth = 6 * a + 1;
+    ctx.beginPath();
+    ctx.moveTo(b.x1, b.y1);
+    ctx.lineTo(b.x2, b.y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.9 * a).toFixed(2) + ')';
+    ctx.lineWidth = 2 * a + 0.6;
+    ctx.beginPath();
+    ctx.moveTo(b.x1, b.y1);
+    ctx.lineTo(b.x2, b.y2);
+    ctx.stroke();
+  }
+}
+
+function drawHazards() {
+  for (const h of hazards) {
+    if (h.type === 'acid') {
+      if (!inView(h.x, h.y, 40)) continue;
+      const crimson = h.crimson;
+      const g = ctx.createRadialGradient(h.x, h.y, 1, h.x, h.y, 20);
+      g.addColorStop(0, crimson ? 'rgba(235,80,80,0.55)' : 'rgba(200,235,90,0.55)');
+      g.addColorStop(1, crimson ? 'rgba(150,30,30,0)' : 'rgba(90,140,40,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 20, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = crimson ? '#ff5a5a' : '#c7e35a';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 5.5, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.arc(h.x - 1.5, h.y - 1.5, 2, 0, TAU);
+      ctx.fill();
+    } else if (h.type === 'binding') {
+      if (!inView(h.x, h.y, h.r + 40)) continue;
+      const fade = Math.max(0, Math.min(1, h.t * 3, (h.dur - h.t) * 1.5));
+      const alpha = fade * 0.6;
+      const g = ctx.createRadialGradient(h.x, h.y, h.r * 0.2, h.x, h.y, h.r);
+      g.addColorStop(0, 'rgba(120,20,80,0.02)');
+      g.addColorStop(0.75, 'rgba(150,30,100,0.10)');
+      g.addColorStop(1, 'rgba(200,40,120,0.22)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.r, 0, TAU);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,90,160,' + alpha.toFixed(2) + ')';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.r, 0, TAU);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(200,60,140,' + (alpha * 0.7).toFixed(2) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.r * 0.72, h.spin, h.spin + Math.PI * 1.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.r * 0.45, -h.spin, -h.spin + Math.PI * 1.7);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255,120,180,' + (alpha * 0.55).toFixed(2) + ')';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 12; i++) {
+        const ang = h.spin + i / 12 * TAU;
+        const r1 = h.r - 16, r2 = h.r - 5;
+        ctx.beginPath();
+        ctx.moveTo(h.x + Math.cos(ang) * r1, h.y + Math.sin(ang) * r1);
+        ctx.lineTo(h.x + Math.cos(ang) * r2, h.y + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+    } else if (h.type === 'deathray') {
+      const dx = Math.cos(h.ang), dy = Math.sin(h.ang);
+      const ex = h.x + dx * h.range, ey = h.y + dy * h.range;
+      if (!h.fired) {
+        const pr = clamp(h.t / h.aim, 0, 1);
+        ctx.save();
+        ctx.setLineDash([16, 12]);
+        ctx.strokeStyle = 'rgba(225,60,130,' + (0.22 + 0.5 * pr).toFixed(2) + ')';
+        ctx.lineWidth = 1.5 + pr * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(h.x, h.y);
+        ctx.lineTo(h.x + dx * h.range, h.y + dy * h.range);
+        ctx.stroke();
+        ctx.restore();
+        const tx = h.x + dx * 240, ty = h.y + dy * 240;
+        ctx.strokeStyle = 'rgba(255,120,190,' + (0.2 + 0.4 * pr).toFixed(2) + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 14 + pr * 10, 0, TAU);
+        ctx.stroke();
+      } else {
+        const a = clamp(1 - (h.t - h.aim) / h.fire, 0, 1);
+        ctx.strokeStyle = 'rgba(255,70,160,' + (0.22 * a).toFixed(2) + ')';
+        ctx.lineWidth = 30 * a + 6;
+        ctx.beginPath();
+        ctx.moveTo(h.x, h.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,160,220,' + (0.7 * a).toFixed(2) + ')';
+        ctx.lineWidth = 9 * a + 2;
+        ctx.beginPath();
+        ctx.moveTo(h.x, h.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * a).toFixed(2) + ')';
+        ctx.lineWidth = 2.5 * a + 1;
+        ctx.beginPath();
+        ctx.moveTo(h.x, h.y);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      }
+    } else {
+      const pr = clamp(h.t / h.dur, 0, 1);
+      if (inView(h.tx, h.ty, 160)) {
+        ctx.strokeStyle = 'rgba(220,70,50,' + (0.35 + 0.45 * pr).toFixed(2) + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(h.tx, h.ty, h.radius, 0, TAU);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(180,40,30,0.14)';
+        ctx.beginPath();
+        ctx.arc(h.tx, h.ty, h.radius * pr, 0, TAU);
+        ctx.fill();
+      }
+      const lx = h.sx + (h.tx - h.sx) * pr;
+      const ly = h.sy + (h.ty - h.sy) * pr;
+      const hgt = Math.sin(pr * Math.PI) * 95;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, 13, 8, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#6d6252';
+      ctx.beginPath();
+      ctx.arc(lx, ly - hgt, 11, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#8a7d69';
+      ctx.beginPath();
+      ctx.arc(lx - 3, ly - hgt - 3, 5, 0, TAU);
+      ctx.fill();
+    }
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    const a = clamp(p.life / p.max, 0, 1);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    if (p.heart) {
+      const s = p.size * (0.6 + a * 0.5);
+      ctx.beginPath();
+      ctx.arc(p.x - s * 0.3, p.y - s * 0.2, s * 0.42, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(p.x + s * 0.3, p.y - s * 0.2, s * 0.42, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(p.x - s * 0.7, p.y - s * 0.05);
+      ctx.lineTo(p.x, p.y + s * 0.85);
+      ctx.lineTo(p.x + s * 0.7, p.y - s * 0.05);
+      ctx.closePath();
+      ctx.fill();
+      continue;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.5 + a * 0.5), 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFog() {
+  fctx.setTransform(1, 0, 0, 1, 0, 0);
+  fctx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+  fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  fctx.fillStyle = 'rgba(4,6,9,0.9)';
+  fctx.fillRect(0, 0, W, H);
+  fctx.globalCompositeOperation = 'destination-out';
+
+  const px = player.x - view.x;
+  const py = player.y - view.y;
+
+  // 视野锥
+  const R = 470;
+  const g = fctx.createRadialGradient(px, py, 8, px, py, R);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.92)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  fctx.fillStyle = g;
+  fctx.beginPath();
+  fctx.moveTo(px, py);
+  fctx.arc(px, py, R, player.angle - 0.58, player.angle + 0.58);
+  fctx.closePath();
+  fctx.fill();
+
+  // 身周微光
+  const g2 = fctx.createRadialGradient(px, py, 12, px, py, 205);
+  g2.addColorStop(0, 'rgba(0,0,0,1)');
+  g2.addColorStop(0.55, 'rgba(0,0,0,0.7)');
+  g2.addColorStop(1, 'rgba(0,0,0,0)');
+  fctx.fillStyle = g2;
+  fctx.beginPath();
+  fctx.arc(px, py, 205, 0, TAU);
+  fctx.fill();
+
+  // 枪口光
+  for (const l of lights) {
+    const a = clamp(l.life / l.max, 0, 1);
+    const lx = l.x - view.x, ly = l.y - view.y;
+    const g3 = fctx.createRadialGradient(lx, ly, 4, lx, ly, l.r);
+    g3.addColorStop(0, 'rgba(0,0,0,' + (0.95 * a).toFixed(2) + ')');
+    g3.addColorStop(1, 'rgba(0,0,0,0)');
+    fctx.fillStyle = g3;
+    fctx.beginPath();
+    fctx.arc(lx, ly, l.r, 0, TAU);
+    fctx.fill();
+  }
+
+  // 炮塔指示灯
+  for (const t of turrets) {
+    const txp = t.x - view.x, typ = t.y - view.y;
+    if (txp < -100 || typ < -100 || txp > W + 100 || typ > H + 100) continue;
+    const gt = fctx.createRadialGradient(txp, typ, 1, txp, typ, 62);
+    gt.addColorStop(0, 'rgba(0,0,0,0.3)');
+    gt.addColorStop(1, 'rgba(0,0,0,0)');
+    fctx.fillStyle = gt;
+    fctx.beginPath();
+    fctx.arc(txp, typ, 62, 0, TAU);
+    fctx.fill();
+  }
+
+  // 随从身上的微光
+  if (ally) {
+    const axp = ally.x - view.x, ayp = ally.y - view.y;
+    const ga = fctx.createRadialGradient(axp, ayp, 1, axp, ayp, 78);
+    ga.addColorStop(0, 'rgba(0,0,0,0.34)');
+    ga.addColorStop(1, 'rgba(0,0,0,0)');
+    fctx.fillStyle = ga;
+    fctx.beginPath();
+    fctx.arc(axp, ayp, 78, 0, TAU);
+    fctx.fill();
+  }
+
+  // 门缝里透出的微光，帮玩家找到能进去的屋子
+  for (const r of rooms) {
+    if (dist(r.doorX, r.doorY, player.x, player.y) > 900) continue;
+    const dx = r.doorX - view.x, dy = r.doorY - view.y;
+    const g4 = fctx.createRadialGradient(dx, dy, 2, dx, dy, 95);
+    g4.addColorStop(0, 'rgba(0,0,0,0.32)');
+    g4.addColorStop(1, 'rgba(0,0,0,0)');
+    fctx.fillStyle = g4;
+    fctx.beginPath();
+    fctx.arc(dx, dy, 95, 0, TAU);
+    fctx.fill();
+  }
+
+  fctx.globalCompositeOperation = 'source-over';
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(fogCanvas, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+
+function drawEyes() {
+  for (const z of zombies) {
+    if (z.dead) continue;
+    const d = dist(z.x, z.y, player.x, player.y);
+    if (d > 780) continue;
+    const sx = z.x - view.x, sy = z.y - view.y;
+    if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
+    const alpha = clamp(1 - (d - 300) / 480, 0.18, 0.85);
+    const ex = Math.cos(z.ang) * z.r * 0.62;
+    const ey = Math.sin(z.ang) * z.r * 0.62;
+    const nx = -Math.sin(z.ang) * z.r * 0.17;
+    const ny = Math.cos(z.ang) * z.r * 0.17;
+    if (z.type === 'despair') {
+      ctx.fillStyle = 'rgba(255,90,190,' + alpha.toFixed(2) + ')';
+    } else if (z.type === 'ultimate') {
+      ctx.fillStyle = 'rgba(255,60,110,' + alpha.toFixed(2) + ')';
+    } else if (z.type === 'minion') {
+      ctx.fillStyle = 'rgba(205,160,245,' + alpha.toFixed(2) + ')';
+    } else {
+      ctx.fillStyle = 'rgba(210,60,45,' + alpha.toFixed(2) + ')';
+    }
+    ctx.beginPath();
+    ctx.arc(sx + ex + nx, sy + ey + ny, 1.6, 0, TAU);
+    ctx.arc(sx + ex - nx, sy + ey - ny, 1.6, 0, TAU);
+    ctx.fill();
+  }
+}
+
+function drawCrosshair() {
+  if (IS_TOUCH) return;
+  const x = mouse.x, y = mouse.y;
+  const gap = 5 + crossSpread * 4;
+  const len = 7;
+  ctx.strokeStyle = 'rgba(230,225,205,0.75)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x - gap - len, y); ctx.lineTo(x - gap, y);
+  ctx.moveTo(x + gap, y); ctx.lineTo(x + gap + len, y);
+  ctx.moveTo(x, y - gap - len); ctx.lineTo(x, y - gap);
+  ctx.moveTo(x, y + gap); ctx.lineTo(x, y + gap + len);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(230,225,205,0.85)';
+  ctx.fillRect(x - 1, y - 1, 2, 2);
+}
+
+function bar(x, y, w, h, frac, fg, bg) {
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = fg;
+  ctx.fillRect(x, y, w * clamp(frac, 0, 1), h);
+}
+
+function fmtTime(t) {
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+}
+
+function drawHUD() {
+  const compact = W < 860;
+  const pad = compact ? 14 : 26;
+  const baseY = H - (compact ? 74 : 88);
+  const slotY = baseY - (compact ? 30 : 34);
+  const slots = [
+    ['pistol', '1', '手枪'],
+    ['shotgun', '2', '霰弹'],
+    ['smg', '3', '冲锋'],
+    ['sniper', '4', '狙击'],
+    ['laser', '5', '激光']
+  ];
+
+  // 武器槽
+  let slotX = pad;
+  const sw = compact ? 46 : 56;
+  const step = compact ? 50 : 60;
+  for (const [key, num, label] of slots) {
+    const owned = player.owned[key];
+    const active = player.weapon === key;
+    ctx.fillStyle = active ? 'rgba(143,43,43,0.32)' : 'rgba(8,10,10,0.5)';
+    ctx.fillRect(slotX, slotY, sw, 28);
+    ctx.strokeStyle = active ? 'rgba(200,90,80,0.9)' : 'rgba(190,185,165,0.16)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(slotX + 0.5, slotY + 0.5, sw - 1, 27);
+    ctx.font = '700 ' + (compact ? 9 : 10) + 'px "Segoe UI", sans-serif';
+    ctx.fillStyle = owned ? (active ? 'rgba(240,225,200,0.9)' : 'rgba(200,195,175,0.55)') : 'rgba(150,150,140,0.22)';
+    ctx.fillText(num, slotX + (compact ? 5 : 6), slotY + 18);
+    ctx.font = '600 ' + (compact ? 9 : 10) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = owned ? (active ? '#efe7d2' : 'rgba(200,195,175,0.6)') : 'rgba(150,150,140,0.2)';
+    ctx.fillText(label, slotX + (compact ? 14 : 17), slotY + 18);
+    slotX += step;
+  }
+
+  // 弹药（与武器槽同一行）
+  const def = WEAPONS[player.weapon];
+  const st = player.weapons[player.weapon];
+  const ammoX = pad + (compact ? 252 : 308);
+  ctx.font = '800 ' + (compact ? 20 : 26) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = st.mag > 0 ? '#e6dfc9' : '#a32024';
+  const magText = String(st.mag);
+  ctx.fillText(magText, ammoX, slotY + (compact ? 17 : 20));
+  const magW = ctx.measureText(magText).width;
+  ctx.font = '600 ' + (compact ? 11 : 13) + 'px "Segoe UI", sans-serif';
+  ctx.fillStyle = 'rgba(200,196,180,0.5)';
+  const tail = def.noReload ? '能量' : '/ ' + st.reserve;
+  ctx.fillText(tail, ammoX + magW + 6, slotY + (compact ? 16 : 19));
+  const resW = ctx.measureText(tail).width;
+  const infoX = ammoX + magW + (compact ? 16 : 22) + resW;
+  if (st.mag === 0 && def.noReload) {
+    ctx.fillStyle = 'rgba(220,180,90,' + (0.45 + 0.4 * Math.sin(elapsed * 8)).toFixed(2) + ')';
+    ctx.font = '700 ' + (compact ? 10 : 12) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillText('按 B 补充能量', infoX, slotY + (compact ? 16 : 19));
+  } else if (st.mag === 0 && st.reserve > 0) {
+    ctx.fillStyle = 'rgba(220,180,90,' + (0.45 + 0.4 * Math.sin(elapsed * 8)).toFixed(2) + ')';
+    ctx.font = '700 ' + (compact ? 10 : 12) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillText('按 R 换弹', infoX, slotY + (compact ? 16 : 19));
+  } else {
+    ctx.fillStyle = 'rgba(210,203,184,0.55)';
+    ctx.font = '600 ' + (compact ? 10 : 12) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillText(def.name, infoX, slotY + (compact ? 16 : 19));
+  }
+
+  // 生命 / 体力
+  const barW = compact ? 178 : 236;
+  bar(pad, baseY, barW, compact ? 12 : 14, player.hp / player.maxHp,
+    player.hp < 30 ? '#a32024' : '#8f2b2b', 'rgba(0,0,0,0.55)');
+  ctx.strokeStyle = 'rgba(230,220,200,0.18)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pad - 0.5, baseY - 0.5, barW, compact ? 12 : 14);
+  ctx.fillStyle = 'rgba(240,236,220,0.85)';
+  ctx.font = '700 ' + (compact ? 9 : 10) + 'px "Segoe UI", sans-serif';
+  ctx.fillText(Math.ceil(player.hp) + ' / ' + player.maxHp, pad + 8, baseY + (compact ? 10 : 11));
+
+  bar(pad, baseY + (compact ? 18 : 22), barW, compact ? 5 : 6, player.stamina / player.maxStamina,
+    player.sprintLock ? '#7e5a32' : '#6f8a5a', 'rgba(0,0,0,0.55)');
+
+  // 防御设施状态
+  const statusY = compact ? H - 34 : H - 42;
+  const deployHintY = compact ? H - 22 : H - 28;
+  ctx.font = '600 ' + (compact ? 9 : 11) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+  const hasDefense = turrets.length > 0 || turretKits > 0 || barricades.length > 0 || barricadeKits > 0;
+  if (hasDefense) {
+    ctx.fillStyle = 'rgba(214,204,176,0.72)';
+    let line = '炮塔 ' + turrets.length + '/' + turretMax();
+    if (turretKits > 0) line += '×' + turretKits;
+    line += ' · 掩体 ' + barricades.length + '/' + barricadeMax();
+    if (barricadeKits > 0) line += '×' + barricadeKits;
+    if (turretLevel > 0) line += ' · 强化 ' + turretLevel;
+    ctx.fillText(line, pad, statusY);
+
+    if (turretKits > 0 || barricadeKits > 0) {
+      ctx.fillStyle = 'rgba(226,201,130,' + (0.6 + 0.3 * Math.sin(elapsed * 4)).toFixed(2) + ')';
+      let hint = '';
+      if (turretKits > 0) hint += 'F 部署炮塔';
+      if (barricadeKits > 0) hint += (hint ? ' · ' : '') + 'G 部署掩体';
+      ctx.fillText(hint, pad, deployHintY);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(180,176,156,0.35)';
+    ctx.fillText('按 B 打开商店 · 购买炮塔与掩体', pad, statusY);
+  }
+
+  // 随从状态
+  if (ally) {
+    const hungry = ally.affection < 10;
+    const boosted = ally.affection > 67;
+    ctx.textAlign = 'right';
+    ctx.font = '600 ' + (compact ? 9 : 11) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = hungry ? 'rgba(225,95,95,0.9)' : (boosted ? 'rgba(120,185,255,0.95)' : 'rgba(150,190,240,0.75)');
+    ctx.fillText(
+      '蓝色大肥鱼  好感 ' + Math.round(ally.affection) +
+      (boosted ? ' · 强化' : (hungry ? ' · 饥饿' : '')) +
+      (player.healT > 0 ? ' · 治疗中' : ''),
+      W - pad, compact ? H - 50 : H - 58
+    );
+    const bw = compact ? 96 : 132;
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(W - pad - bw, compact ? H - 43 : H - 50, bw, 4);
+    ctx.fillStyle = boosted ? '#5aa8ff' : (hungry ? '#a33b3b' : '#7fa8d8');
+    ctx.fillRect(W - pad - bw, compact ? H - 43 : H - 50, bw * clamp(ally.affection / 100, 0, 1), 4);
+    ctx.textAlign = 'left';
+  }
+
+  // 顶部中间：时间 / 波次
+  ctx.textAlign = 'center';
+  ctx.font = '700 ' + (compact ? 18 : 22) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = 'rgba(226,220,200,0.9)';
+  ctx.fillText(fmtTime(elapsed), W / 2, compact ? 38 : 44);
+  ctx.font = '600 ' + (compact ? 10 : 11) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = 'rgba(190,185,165,0.5)';
+  ctx.fillText('第 ' + wave + ' 波 · 存活者', W / 2, compact ? 56 : 64);
+
+  // Boss 血条（投石者 / 绝望者 / 究极绝望者可同时存在）
+  const bossList = zombies.filter(z => !z.dead && (z.type === 'boss' || z.type === 'despair' || z.type === 'ultimate'));
+  bossList.sort((a, b) => {
+    const rank = x => x.type === 'ultimate' ? 0 : (x.type === 'despair' ? 1 : 2);
+    return rank(a) - rank(b);
+  });
+  bossList.slice(0, 3).forEach((b, i) => {
+    const bw = compact ? Math.min(300, W * 0.58) : Math.min(420, W * 0.42);
+    const bx = W / 2 - bw / 2;
+    const by = (compact ? 76 : 94) + i * (compact ? 18 : 22);
+    const barH = compact ? 8 : 10;
+    const isUlt = b.type === 'ultimate';
+    const isDespair = b.type === 'despair';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(bx - 1, by - 1, bw + 2, barH + 2);
+    ctx.fillStyle = isUlt ? '#3a0f28' : (isDespair ? '#3d1236' : '#5e1a24');
+    ctx.fillRect(bx, by, bw, barH);
+    ctx.fillStyle = isUlt ? (b.enraged ? '#ff4a6a' : '#c03a6a')
+      : (isDespair ? (b.enraged ? '#d63a8a' : '#8a2a6a') : '#b23a3a');
+    ctx.fillRect(bx, by, bw * clamp(b.hp / b.maxHp, 0, 1), barH);
+    ctx.strokeStyle = isUlt ? 'rgba(255,120,160,0.5)'
+      : (isDespair ? 'rgba(230,130,200,0.45)' : 'rgba(210,140,120,0.4)');
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, barH - 1);
+    ctx.font = '700 ' + (compact ? 9 : 10) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = isUlt ? '#ffb0c8' : (isDespair ? '#e6a0d0' : '#d29a8c');
+    const label = isUlt ? ('究极绝望者' + (b.enraged ? ' · 狂暴' : ''))
+      : (isDespair ? ('绝望者' + (b.enraged ? ' · 狂暴' : '')) : '投石者');
+    ctx.fillText(label + '  ' + Math.ceil(b.hp), W / 2, by - 5);
+  });
+
+  // 绝望者预警
+  if (wave >= 12 && wave < 15) {
+    ctx.font = '700 ' + (compact ? 10 : 12) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = 'rgba(235,80,130,' + (0.55 + 0.35 * Math.sin(elapsed * 3)).toFixed(2) + ')';
+    ctx.fillText('警告：绝望者将在第 15 波降临', W / 2, compact ? 140 : 166);
+  }
+  // 究极绝望者预警
+  const nextUltWave = wave < 25 ? 25 : 25 + (Math.floor((wave - 25) / 5) + 1) * 5;
+  if (wave >= nextUltWave - 3 && wave < nextUltWave) {
+    ctx.font = '700 ' + (compact ? 10 : 12) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = 'rgba(255,85,120,' + (0.55 + 0.35 * Math.sin(elapsed * 4)).toFixed(2) + ')';
+    ctx.fillText('警告：究极绝望者将在第 ' + nextUltWave + ' 波降临', W / 2, compact ? 140 : 166);
+  }
+  ctx.textAlign = 'left';
+
+  // 右上：击杀 / 分数
+  ctx.textAlign = 'right';
+  ctx.font = '600 ' + (compact ? 9 : 11) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = 'rgba(190,185,165,0.5)';
+  ctx.fillText('击杀', W - pad, compact ? 22 : 32);
+  ctx.font = '800 ' + (compact ? 18 : 24) + 'px "Segoe UI", sans-serif';
+  ctx.fillStyle = '#e2dcc9';
+  ctx.fillText(String(kills), W - pad, compact ? 42 : 58);
+  ctx.font = '600 ' + (compact ? 9 : 11) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = 'rgba(190,185,165,0.45)';
+  ctx.fillText('得分 ' + score, W - pad, compact ? 58 : 78);
+  ctx.font = '800 ' + (compact ? 11 : 15) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#e6c96a';
+  ctx.fillText('金币 ' + coins, W - pad, compact ? 76 : 104);
+  ctx.textAlign = 'left';
+
+  // 波次横幅
+  if (bannerT > 0) {
+    const a = clamp(bannerT / 0.5, 0, 1) * clamp((2.4 - bannerT) / 0.3, 0, 1);
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.textAlign = 'center';
+    ctx.font = '800 34px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#c9b9a0';
+    ctx.fillText(bannerText, W / 2, H * 0.3);
+    ctx.font = '600 12px "Segoe UI", sans-serif';
+    ctx.fillStyle = 'rgba(200,80,70,0.8)';
+    ctx.fillText('— 它们正在靠近 —', W / 2, H * 0.3 + 24);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+  }
+
+  // 静音提示
+  if (mutedHint > 0) {
+    ctx.fillStyle = 'rgba(230,225,205,0.7)';
+    ctx.font = '600 12px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(muted ? '音效已关闭' : '音效已开启', W / 2, H - 24);
+    ctx.textAlign = 'left';
+  }
+
+  // 拾取提示
+  if (toastT > 0) {
+    const a = clamp(toastT / 0.4, 0, 1);
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.textAlign = 'center';
+    ctx.font = '700 ' + (compact ? 12 : 14) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#e2d4ac';
+    ctx.fillText(toastText, W / 2, compact ? H - 52 : H - 62);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+  }
+
+  // 操作提示
+  if (elapsed < 14) {
+    ctx.globalAlpha = clamp((14 - elapsed) / 3, 0, 1) * 0.5;
+    ctx.fillStyle = '#d8d2c2';
+    ctx.font = '600 ' + (compact ? 10 : 12) + 'px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    if (compact) {
+      ctx.fillText('拖动移动 · 右侧瞄准 · 开火键射击', W / 2, H - 16);
+    } else {
+      ctx.fillText('WASD 移动 · 左键射击 · F 炮塔 · G 掩体 · B 商店 · 1-5 换枪', W / 2, H - 22);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+  }
+
+  // 受伤 / 低血 暗角
+  const lowHp = 1 - clamp(player.hp / player.maxHp, 0, 1);
+  const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4);
+  const vg = Math.max(hurtFlash * 0.9, lowHp > 0.6 ? (lowHp - 0.6) * 1.4 * (0.5 + pulse * 0.5) : 0);
+  if (vg > 0.01) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(120,12,12,' + clamp(vg, 0, 0.85).toFixed(3) + ')');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // 中毒
+  if (player.poisonT > 0) {
+    const pa = clamp(player.poisonT / 2, 0, 1) * 0.5;
+    const pg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72);
+    pg.addColorStop(0, 'rgba(0,0,0,0)');
+    pg.addColorStop(1, 'rgba(70,135,40,' + pa.toFixed(3) + ')');
+    ctx.fillStyle = pg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.font = '700 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = 'rgba(185,230,130,0.9)';
+    ctx.fillText('中毒', pad + 108, baseY + 11);
+  }
+
+  // 治疗中
+  if (player.healT > 0) {
+    ctx.font = '700 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = 'rgba(160,230,150,0.95)';
+    ctx.fillText('治疗', pad + 158, baseY + 11);
+  }
+}
+
+function drawTouchSticks() {
+  if (!IS_TOUCH) return;
+  const drawStick = (ox, oy, vx, vy) => {
+    ctx.strokeStyle = 'rgba(230,225,205,0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ox, oy, TOUCH_R, 0, TAU);
+    ctx.stroke();
+    const kx = ox + vx * TOUCH_R, ky = oy + vy * TOUCH_R;
+    ctx.fillStyle = 'rgba(230,225,205,0.18)';
+    ctx.beginPath();
+    ctx.arc(kx, ky, 20, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(230,225,205,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(kx, ky, 20, 0, TAU);
+    ctx.stroke();
+  };
+  if (touch.moveId !== null) drawStick(touch.moveOx, touch.moveOy, touch.moveX, touch.moveY);
+  if (touch.aimId !== null) drawStick(touch.aimOx, touch.aimOy, touch.aimX, touch.aimY);
+}
+
+function drawPause() {
+  ctx.fillStyle = 'rgba(4,6,8,0.72)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e2dcc9';
+  ctx.font = '800 40px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillText('已 暂 停', W / 2, H / 2 - 6);
+  ctx.fillStyle = 'rgba(190,185,165,0.55)';
+  ctx.font = '600 13px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillText('按 Esc 或 P 继续', W / 2, H / 2 + 30);
+  ctx.textAlign = 'left';
+}
+
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#080b0a';
+  ctx.fillRect(0, 0, W, H);
+
+  const sx = (Math.random() - 0.5) * cam.shake;
+  const sy = (Math.random() - 0.5) * cam.shake;
+  view.x = cam.x + sx;
+  view.y = cam.y + sy;
+
+  ctx.save();
+  ctx.translate(-view.x, -view.y);
+  drawGround();
+  drawDecals();
+  drawPickups();
+  drawObstacles();
+  drawBarricades();
+  drawZombies();
+  drawTurrets();
+  drawPlayer();
+  drawAlly();
+  drawBullets();
+  drawHazards();
+  drawParticles();
+  drawFloaters();
+  ctx.restore();
+
+  drawFog();
+  drawEyes();
+
+  if (IS_TOUCH) {
+    const px = player.x - view.x, py = player.y - view.y;
+    ctx.strokeStyle = 'rgba(255,225,160,0.20)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px + Math.cos(player.angle) * 20, py + Math.sin(player.angle) * 20);
+    ctx.lineTo(px + Math.cos(player.angle) * 150, py + Math.sin(player.angle) * 150);
+    ctx.stroke();
+  }
+
+  // 激光束画在迷雾之上，避免被黑暗吃掉
+  if (beams.length) {
+    ctx.save();
+    ctx.translate(-view.x, -view.y);
+    drawBeams();
+    ctx.restore();
+  }
+
+  if (state === 'playing' || state === 'paused' || state === 'shop') {
+    drawCrosshair();
+    drawHUD();
+  }
+  if (state === 'paused') drawPause();
+  drawTouchSticks();
+}
+
+/* ============================== 主循环 ============================== */
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, Math.max(0, (now - lastTime) / 1000));
+  lastTime = now;
+
+  if (state === 'playing' && player) update(dt);
+  if (player) render();
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
